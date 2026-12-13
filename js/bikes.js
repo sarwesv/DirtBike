@@ -6,54 +6,75 @@
 /* ---------- Bike model ---------- */
 const R_WHEEL = 0.36;
 const BIKES = [
-  { id: 'trail', name: 'Trail 250', num: '27', blurb: 'The all-rounder. Forgiving landings, steady in the air.',
+  { id: 'trail', name: 'Trail 250', num: '27', blurb: 'The all-rounder. Forgiving landings, steady in the air.', spec: '250cc four-stroke · 106 kg',
     plastic: '#f2642a', plastic2: '#f2642a', jersey: '#23596a', accent: '#d9a441', plateBg: '#ffcf33', plateInk: '#15140f', numInk: '#15140f',
     scale: 1, top: 31, boostTop: 44, acc: 15, boostAcc: 24, turn: 1, air: 1, tough: 1 },
-  { id: 'pit', name: 'Pit 125', num: '7', blurb: 'Tiny and twitchy. Flips and spins fastest, runs out of puff early.',
+  { id: 'pit', name: 'Pit 125', num: '7', blurb: 'Tiny and twitchy. Flips and spins fastest, runs out of puff early.', spec: '125cc four-stroke · 74 kg',
     plastic: '#46b04a', plastic2: '#2d2f33', jersey: '#2b2d6e', accent: '#c4c9ce', plateBg: '#f4f1e8', plateInk: '#15140f', numInk: '#0f2a10',
     scale: 0.82, top: 24, boostTop: 34, acc: 17, boostAcc: 26, turn: 1.3, air: 1.45, tough: 0.85 },
-  { id: 'enduro', name: 'Enduro 450', num: '45', blurb: 'Torquey and planted. Shrugs off hard landings.',
+  { id: 'enduro', name: 'Enduro 450', num: '45', blurb: 'Torquey and planted. Shrugs off hard landings.', spec: '450cc four-stroke · 112 kg',
     plastic: '#2f6fd6', plastic2: '#f4f1e8', jersey: '#ece7da', accent: '#d9a441', plateBg: '#f4f1e8', plateInk: '#1d3f86', numInk: '#ffffff',
     scale: 1.05, top: 36, boostTop: 50, acc: 18, boostAcc: 28, turn: 0.9, air: 0.85, tough: 1.35 },
-  { id: 'rally', name: 'Rally 500', num: '1', blurb: 'Built for flat-out desert stages. Heavy to throw around.',
+  { id: 'rally', name: 'Rally 500', num: '1', blurb: 'Built for flat-out desert stages. Heavy to throw around.', spec: '500cc rally single · 148 kg',
     plastic: '#f1eee6', plastic2: '#d42b2b', jersey: '#d42b2b', accent: '#3a3d42', plateBg: '#f1eee6', plateInk: '#d42b2b', numInk: '#d42b2b',
     scale: 1.1, top: 42, boostTop: 56, acc: 16, boostAcc: 26, turn: 0.78, air: 0.7, tough: 1.2, rally: true },
-  { id: 'super', name: 'Supermoto 690', num: '69', blurb: 'Road-bred and brutal. Highest top speed, clumsy off a jump.',
+  { id: 'super', name: 'Supermoto 690', num: '69', blurb: 'Road-bred and brutal. Highest top speed, clumsy off a jump.', spec: '690cc single · 147 kg',
     plastic: '#1e1f23', plastic2: '#ffcf33', jersey: '#1e1f23', accent: '#ffcf33', plateBg: '#ffcf33', plateInk: '#15140f', numInk: '#ffcf33',
     scale: 1.06, top: 46, boostTop: 60, acc: 17, boostAcc: 28, turn: 0.95, air: 0.75, tough: 1.0 },
-  { id: 'volt', name: 'Volt E-MX', num: 'E1', blurb: 'Electric. Instant torque off every corner, light in the air.',
+  { id: 'volt', name: 'Volt E-MX', num: 'E1', blurb: 'Electric. Instant torque off every corner, light in the air.', spec: '42 kW electric · 99 kg',
     plastic: '#e9f1f2', plastic2: '#1fb8b0', jersey: '#1fb8b0', accent: '#1fb8b0', plateBg: '#1fb8b0', plateInk: '#f4f1e8', numInk: '#0d5c58',
     scale: 0.96, top: 33, boostTop: 47, acc: 21, boostAcc: 30, turn: 1.12, air: 1.2, tough: 0.95, electric: true },
-  { id: 'scrambler', name: 'Scrambler 74', num: '74', blurb: 'A 1970s classic. Gentle power, soft and forgiving.',
+  { id: 'scrambler', name: 'Scrambler 74', num: '74', blurb: 'A 1970s classic. Gentle power, soft and forgiving.', spec: '360cc two-stroke · 118 kg',
     plastic: '#e8dcc0', plastic2: '#7a3b22', jersey: '#7a3b22', accent: '#d6dade', plateBg: '#f1eadb', plateInk: '#7a3b22', numInk: '#7a3b22',
     scale: 1.02, top: 29, boostTop: 41, acc: 13, boostAcc: 21, turn: 1.05, air: 0.9, tough: 1.3, vintage: true },
-  { id: 'trials', name: 'Trials 300', num: '3', blurb: 'Featherweight trials bike. The ultimate flip machine, slow on the flat.',
+  { id: 'trials', name: 'Trials 300', num: '3', blurb: 'Featherweight trials bike. The ultimate flip machine, slow on the flat.', spec: '300cc two-stroke · 69 kg',
     plastic: '#e43b2c', plastic2: '#f4f1e8', jersey: '#e43b2c', accent: '#c4c9ce', plateBg: '#f4f1e8', plateInk: '#e43b2c', numInk: '#ffffff',
     scale: 0.94, top: 22, boostTop: 32, acc: 18, boostAcc: 25, turn: 1.4, air: 1.65, tough: 0.9, trials: true },
-  { id: 'factory', name: 'Factory 450R', num: '1', blurb: 'Works race bike. Quick, sharp and composed everywhere.',
+  { id: 'factory', name: 'Factory 450R', num: '1', blurb: 'Works race bike. Quick, sharp and composed everywhere.', spec: '450cc works four-stroke · 102 kg',
     plastic: '#ff7a00', plastic2: '#1b2a4a', jersey: '#1b2a4a', accent: '#d9a441', plateBg: '#1b2a4a', plateInk: '#ff7a00', numInk: '#ffffff',
     scale: 1.03, top: 40, boostTop: 54, acc: 20, boostAcc: 30, turn: 1.08, air: 1.08, tough: 1.15 },
-  { id: 'hog', name: 'Desert Hog 990', num: '99', blurb: 'Twin-cylinder adventure tank. Huge top speed, barely leaves the ground.',
+  { id: 'hog', name: 'Desert Hog 990', num: '99', blurb: 'Twin-cylinder adventure tank. Huge top speed, barely leaves the ground.', spec: '990cc V-twin · 215 kg',
     plastic: '#3f4a3a', plastic2: '#e0b04a', jersey: '#3f4a3a', accent: '#2a2c31', plateBg: '#e0b04a', plateInk: '#1d1d20', numInk: '#1d1d20',
     scale: 1.16, top: 50, boostTop: 64, acc: 15, boostAcc: 25, turn: 0.72, air: 0.55, tough: 1.55, rally: true },
-  { id: 'spark', name: 'Spark Mini-E', num: 'E7', blurb: 'Pocket-sized electric. Silly agile, spins on a coin, tops out early.',
+  { id: 'spark', name: 'Spark Mini-E', num: 'E7', blurb: 'Pocket-sized electric. Silly agile, spins on a coin, tops out early.', spec: '6 kW electric · 47 kg',
     plastic: '#ffd23f', plastic2: '#1d1d20', jersey: '#1d1d20', accent: '#ffd23f', plateBg: '#1d1d20', plateInk: '#ffd23f', numInk: '#ffd23f',
     scale: 0.78, top: 21, boostTop: 31, acc: 19, boostAcc: 27, turn: 1.45, air: 1.5, tough: 0.8, electric: true, glow: '#ffd23f' },
-  { id: 'surge', name: 'Surge SX-E', num: 'E9', blurb: 'Electric supermoto. Brutal launch and a huge top end, heavy in the air.',
+  { id: 'surge', name: 'Surge SX-E', num: 'E9', blurb: 'Electric supermoto. Brutal launch and a huge top end, heavy in the air.', spec: '60 kW electric · 120 kg',
     plastic: '#16181d', plastic2: '#2f8cff', jersey: '#16181d', accent: '#2f8cff', plateBg: '#2f8cff', plateInk: '#f4f1e8', numInk: '#2f8cff',
     scale: 1.04, top: 47, boostTop: 62, acc: 23, boostAcc: 34, turn: 0.98, air: 0.8, tough: 1.0, electric: true, glow: '#3fa0ff' },
-  { id: 'stealth', name: 'Stealth E-Trail', num: 'E4', blurb: 'Near-silent trail electric. Grippy, tough and easy to place.',
+  { id: 'stealth', name: 'Stealth E-Trail', num: 'E4', blurb: 'Near-silent trail electric. Grippy, tough and easy to place.', spec: '30 kW electric · 92 kg',
     plastic: '#5b6066', plastic2: '#a6e22e', jersey: '#3a3e44', accent: '#a6e22e', plateBg: '#a6e22e', plateInk: '#1d1d20', numInk: '#3a4a10',
     scale: 1.0, top: 34, boostTop: 48, acc: 20, boostAcc: 29, turn: 1.15, air: 1.1, tough: 1.25, electric: true, glow: '#b6ff3a' },
-  { id: 'cafe', name: 'Café 900', num: '9', blurb: 'Retro twin with a long seat and big torque. Fast and planted, lazy in the air.',
+  { id: 'cafe', name: 'Café 900', num: '9', blurb: 'Retro twin with a long seat and big torque. Fast and planted, lazy in the air.', spec: '900cc parallel twin · 196 kg',
     plastic: '#2d4a3a', plastic2: '#e8dcc0', jersey: '#3a2a1e', accent: '#d6dade', plateBg: '#e8dcc0', plateInk: '#2d4a3a', numInk: '#2d4a3a',
     scale: 1.08, top: 44, boostTop: 58, acc: 16, boostAcc: 26, turn: 0.86, air: 0.65, tough: 1.35, vintage: true },
-  { id: 'bigfoot', name: 'Bigfoot E', num: 'E5', blurb: 'Fat-tyre electric. Floats over sand, snow and mud where others bog down.',
+  { id: 'bigfoot', name: 'Bigfoot E', num: 'E5', blurb: 'Fat-tyre electric. Floats over sand, snow and mud where others bog down.', spec: '24 kW electric, fat tyres · 88 kg',
     plastic: '#ff8a1f', plastic2: '#2a2c31', jersey: '#2a2c31', accent: '#ff8a1f', plateBg: '#2a2c31', plateInk: '#ff8a1f', numInk: '#ff8a1f',
     scale: 1.0, top: 30, boostTop: 43, acc: 19, boostAcc: 27, turn: 1.0, air: 0.95, tough: 1.3, electric: true, glow: '#ffa84a', fat: true },
-  { id: 'ice', name: 'Ice Racer 450', num: '45i', blurb: 'Studded tyres that bite into frozen lakes and packed snow.',
+  { id: 'ice', name: 'Ice Racer 450', num: '45i', blurb: 'Studded tyres that bite into frozen lakes and packed snow.', spec: '450cc, studded tyres · 114 kg',
     plastic: '#e9f2f8', plastic2: '#2a6fd6', jersey: '#2a6fd6', accent: '#c4c9ce', plateBg: '#2a6fd6', plateInk: '#f4f1e8', numInk: '#2a6fd6',
-    scale: 1.02, top: 37, boostTop: 51, acc: 18, boostAcc: 28, turn: 1.05, air: 1.0, tough: 1.1, studs: true }
+    scale: 1.02, top: 37, boostTop: 51, acc: 18, boostAcc: 28, turn: 1.05, air: 1.0, tough: 1.1, studs: true },
+  { id: 'mini', name: 'Mini 65', num: '65', spec: '65cc two-stroke · 60 kg', blurb: 'A pint-sized race bike that wants to be thrown around. Slow on the straights, hilarious off jumps.',
+    plastic: '#ff5fa2', plastic2: '#f4f1e8', jersey: '#2b2d6e', accent: '#c4c9ce', plateBg: '#f4f1e8', plateInk: '#ff5fa2', numInk: '#2b2d6e',
+    scale: 0.74, top: 22, boostTop: 32, acc: 16, boostAcc: 25, turn: 1.4, air: 1.55, tough: 0.8 },
+  { id: 'sx', name: 'Supercross 250F', num: '250', spec: '250cc race four-stroke · 101 kg', blurb: 'Built for stadium whoops and rhythm lanes. Light, sharp and hungry for big air.',
+    plastic: '#2f6fd6', plastic2: '#ffcf33', jersey: '#ffcf33', accent: '#2f6fd6', plateBg: '#ffcf33', plateInk: '#15140f', numInk: '#15140f',
+    scale: 1.0, top: 38, boostTop: 52, acc: 21, boostAcc: 31, turn: 1.15, air: 1.3, tough: 1.0 },
+  { id: 'baja', name: 'Baja 500', num: '500', spec: '510cc desert single · 134 kg', blurb: 'Long-range desert racer with a big tank. Eats whoops and sand at full throttle, turns like a truck.',
+    plastic: '#e9e5da', plastic2: '#ff8a1f', jersey: '#ff8a1f', accent: '#2a2c31', plateBg: '#1d1d20', plateInk: '#ff8a1f', numInk: '#ff8a1f',
+    scale: 1.1, top: 48, boostTop: 62, acc: 17, boostAcc: 27, turn: 0.8, air: 0.75, tough: 1.45, rally: true },
+  { id: 'hydro', name: 'Hydro H2', num: 'H2', spec: 'Hydrogen fuel cell, 38 kW · 108 kg', blurb: 'Fuel-cell prototype that only exhales water. Smooth, eerily quiet and quick out of corners.',
+    plastic: '#f4f7f9', plastic2: '#7ae0ff', jersey: '#2a3a4a', accent: '#7ae0ff', plateBg: '#7ae0ff', plateInk: '#15140f', numInk: '#0d4a5c',
+    scale: 1.0, top: 40, boostTop: 55, acc: 22, boostAcc: 32, turn: 1.05, air: 1.05, tough: 1.1, electric: true, glow: '#7ae0ff' },
+  { id: 'thumper', name: 'Thumper 85', num: '85', spec: '600cc air-cooled single · 138 kg', blurb: 'A 1985 big-bore four-stroke. Lazy, torquey and nearly unbreakable; it lands anything.',
+    plastic: '#d42b2b', plastic2: '#f1eadb', jersey: '#f1eadb', accent: '#d6dade', plateBg: '#ffcf33', plateInk: '#15140f', numInk: '#15140f',
+    scale: 1.06, top: 35, boostTop: 47, acc: 14, boostAcc: 23, turn: 0.92, air: 0.8, tough: 1.6, vintage: true },
+  { id: 'hard', name: 'Hard Enduro 300', num: '300', spec: '300cc two-stroke · 104 kg', blurb: 'Rock-crawling extreme enduro bike. Grippy, light and tough, made for climbing where others give up.',
+    plastic: '#1fb84a', plastic2: '#1d1d20', jersey: '#1d1d20', accent: '#1fb84a', plateBg: '#1d1d20', plateInk: '#1fb84a', numInk: '#1fb84a',
+    scale: 1.0, top: 33, boostTop: 46, acc: 19, boostAcc: 28, turn: 1.25, air: 1.15, tough: 1.45 },
+  { id: 'beast', name: 'Beast 1290', num: '1290', spec: '1290cc V-twin · 228 kg', blurb: 'The biggest adventure bike made. Ridiculous top speed and a lot of bike to wrestle in the air.',
+    plastic: '#ff7a00', plastic2: '#1d1d20', jersey: '#1d1d20', accent: '#ff7a00', plateBg: '#ff7a00', plateInk: '#15140f', numInk: '#15140f',
+    scale: 1.18, top: 58, boostTop: 72, acc: 18, boostAcc: 30, turn: 0.66, air: 0.5, tough: 1.6, rally: true }
 ];
 let bikeSpec = BIKES[0];
 // Per-bike colours that are not part of the handling spec.
@@ -73,7 +94,14 @@ const LOOKS = {
   stealth: { frame: '#3a3e44', pants: '#3a3e44', helmet: '#5b6066', lens: '#a6e22e', rim: '#1d1d20' },
   cafe: { frame: '#1d1d20', pants: '#3a3a40', helmet: '#e8dcc0', lens: '#c7a24a', rim: '#d6dade' },
   bigfoot: { frame: '#2a2c31', pants: '#2a2c31', helmet: '#ff8a1f', lens: '#ffd84a', rim: '#2a2c31' },
-  ice: { frame: '#c4c9ce', pants: '#1d2a44', helmet: '#e9f2f8', lens: '#7ad8ff', rim: '#2a6fd6' }
+  ice: { frame: '#c4c9ce', pants: '#1d2a44', helmet: '#e9f2f8', lens: '#7ad8ff', rim: '#2a6fd6' },
+  mini: { frame: '#c4c9ce', pants: '#2b2d6e', helmet: '#ff5fa2', lens: '#7ad8ff', rim: '#1d1d20' },
+  sx: { frame: '#2f6fd6', pants: '#1b2a4a', helmet: '#ffcf33', lens: '#ff5a3c', rim: '#1d1d20' },
+  baja: { frame: '#2a2c31', pants: '#5a5446', helmet: '#ff8a1f', lens: '#ffd84a', rim: '#1d1d20' },
+  hydro: { frame: '#c4c9ce', pants: '#2a3a4a', helmet: '#f4f7f9', lens: '#7ae0ff', rim: '#7ae0ff' },
+  thumper: { frame: '#1d1d20', pants: '#d42b2b', helmet: '#f1eadb', lens: '#c7a24a', rim: '#d6dade' },
+  hard: { frame: '#1d1d20', pants: '#1d1d20', helmet: '#1fb84a', lens: '#ffd84a', rim: '#1d1d20' },
+  beast: { frame: '#ff7a00', pants: '#1d1d20', helmet: '#1d1d20', lens: '#ff9a3c', rim: '#1d1d20' }
 };
 function plateTexture(spec, transparent) {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96;
@@ -660,7 +688,7 @@ function setBike(id) {
   if ($('paints')) renderPaints();
   syncBike(0);
   document.querySelectorAll('.bike').forEach(e => e.setAttribute('aria-pressed', String(e.dataset.id === bikeSpec.id)));
-  $('bikeNote').textContent = bikeSpec.blurb;
+  $('bikeNote').textContent = `${bikeSpec.name}: ${bikeSpec.spec}, ${Math.round(bikeSpec.top * 3.6)} km/h top.`;
   save();
 }
 function renderGarage() {
@@ -673,7 +701,7 @@ function renderGarage() {
     btn.type = 'button'; btn.className = 'bike' + (locked ? ' locked' : ''); btn.dataset.id = b.id;
     btn.setAttribute('aria-pressed', String(b.id === bikeSpec.id));
     btn.style.setProperty('--c', b.plastic); btn.style.setProperty('--n', b.numInk);
-    btn.innerHTML = `<span class="swatch">${b.num}</span><span class="bname">${b.name}</span>${locked ? `<span class="lockprice">${price.toLocaleString()} coins</span>` : ''}<span class="blurb">${b.blurb}</span>` +
+    btn.innerHTML = `<span class="swatch">${b.num}</span><span class="bname">${b.name}</span>${locked ? `<span class="lockprice">${price.toLocaleString()} coins</span>` : ''}<span class="blurb">${b.blurb}<em class="spec">${b.spec} · ${Math.round(b.top * 3.6)} km/h top</em></span>` +
       `<span class="bars">${stat('Speed', b.top / 50)}${stat('Accel', (b.acc - 11) / 12)}${stat('Handling', b.turn / 1.3)}${stat('Air', b.air / 1.65)}</span>`;
     btn.addEventListener('click', () => tryBuy('bikes', b.id, price, b.name, () => { setBike(b.id); renderGarage(); }));
     wrap.appendChild(btn);

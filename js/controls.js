@@ -94,6 +94,14 @@ $('btnCam').addEventListener('click', cycleCam);
 document.querySelectorAll('.js-sound').forEach(b => b.addEventListener('click', () => { initAudio(); toggleMute(); }));
 $('btnPause').addEventListener('click', togglePause);
 $('btnRide').addEventListener('click', startRide);
+// The garage's top Ride button presses the main one (so everything hooked to it runs) and mirrors its label.
+{
+  const main = $('btnRide'), top = $('btnRide2');
+  if (top) {
+    top.addEventListener('click', () => main.click());
+    new MutationObserver(() => { top.textContent = main.textContent; }).observe(main, { childList: true, characterData: true, subtree: true });
+  }
+}
 function startRide() { initAudio(); state = 'play'; titleEl.hidden = true; hud.hidden = false; last = performance.now(); }
 function togglePause() {
   if (state === 'play') {
