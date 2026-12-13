@@ -319,8 +319,21 @@ function rampsAround(x, z) {
   return out;
 }
 function refreshNearRamps(x, z) { nearRamps = rampsAround(x, z); }
+// Wheel ruts worn into trails, in metres (negative down in a rut): the same profile the ground shader
+// draws, so the bike bumps across them and settles into them.
+function rutOffset(x, z) {
+  let td = Math.abs(trailAt(x, z));
+  const md = mxDist(x, z);
+  if (md < 8) td = Math.min(td, Math.max(0, md - 2.2));
+  if (td > 2.6) return 0;
+  const u = x / 5, v = z / 5;
+  const rd = td + 0.16 * Math.sin(u * 1.3 + v * 0.9) + 0.1 * Math.sin(u * 0.45 - v * 1.7 + 1.3);
+  const g = (c, w) => Math.exp(-(((rd - c) / w) ** 2));
+  const rut = g(0.8, 0.2) + g(0.42, 0.1) * 0.45 + g(1.32, 0.13) * 0.5, lip = g(1.08, 0.12) * 0.5 + g(0.55, 0.1) * 0.25;
+  return (lip * 0.35 - rut) * (1 - smooth(1.7, 2.6, td)) * (1 - smooth(2.0, 3.1, td)) * 0.09;
+}
 function groundH(x, z) {
-  let h = terrainH(x, z);
+  let h = terrainH(x, z) + rutOffset(x, z);
   if (W.ice && h < WATER) h = WATER; // frozen lakes carry the bike
   for (const r of nearRamps) { const rh = rampH(r, x, z); if (rh > h) h = rh; }
   return h;

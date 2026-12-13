@@ -537,39 +537,86 @@ function updateChunks(all) {
   (all ? need : need.slice(0, 1)).forEach(q => buildChunk(q[0], q[1]));
 }
 
-/* ---------- Clouds ---------- */
-const clouds = [];
+/* ---------- Clouds ----------
+   Soft cumulus: each cloud is a cluster of camera-facing puffs (flat-bottomed, heaped on top), all drawn in
+   one instanced batch. Puffs are lit by the current sun and sky, brighter on top and greyer underneath. */
+const CLOUD_N = 46;
+const cloudU = { uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2() }, uTex: { value: null }, uSun: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(1, 1, 1) } };
 {
-  const cloudMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: lin('#7d8a99'), emissiveIntensity: 0.45, envMapIntensity: 1 });
-  const rnd = mulberry32(4242);
-  const variants = [0, 1, 2].map(v => {
-    const parts = [];
-    const n = 6 + v * 2;
-    for (let i = 0; i < n; i++) {
-      const r = 0.5 + rnd() * 0.6;
-      parts.push([new THREE.IcosahedronGeometry(r, 2), '#ffffff', mtx((rnd() - 0.5) * 2.4, (rnd() - 0.3) * 0.4, (rnd() - 0.5) * 1.2, 0, 0, 0, 1, 0.62, 1)]);
+  // Puff texture: a soft round blob with a billowy fbm edge, shaded lighter toward its top.
+  const S = 128, rnd = mulberry32(777), g = []; for (let i = 0; i < 8 * 8 + 16 * 16; i++) g.push(rnd());
+  const val = (u, v, n) => { const x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, at = (i, j) => g[(((j % n) + n) % n) * n + (((i % n) + n) % n) + (n === 16 ? 64 : 0)], sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return lerp(lerp(at(x0, y0), at(x0 + 1, y0), sx), lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), sx), sy); };
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = i / S, v = j / S, dx = u - 0.5, dy = v - 0.5, r = Math.hypot(dx, dy) * 2;
+    const n = val(u, v, 8) * 0.65 + val(u, v, 16) * 0.35;
+    const a = clamp(1 - smooth(0.35, 1.0, r + (n - 0.5) * 0.55), 0, 1);
+    const lum = 0.78 + 0.22 * (1 - v) + (n - 0.5) * 0.12, o = (j * S + i) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = clamp(lum, 0, 1) * 255; img.data[o + 3] = Math.pow(a, 1.4) * 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); cloudU.uTex.value = tex;
+  // Instanced puffs: cloud centre (wrapped around the camera), offset in the cloud, size, shade, spin.
+  const rc = mulberry32(4242), centers = [], offs = [], sizes = [], shades = [];
+  for (let c = 0; c < CLOUD_N; c++) {
+    const S0 = 40 + rc() * 70, cx = (rc() - 0.5) * 3200, cy = 230 + rc() * 140, cz = (rc() - 0.5) * 3200, n = 16 + Math.floor(rc() * 12);
+    for (let k = 0; k < n; k++) {
+      const t = rc(), ang = rc() * TAU, rad = Math.sqrt(rc());
+      // Flat base, heaped crown: higher puffs sit nearer the middle.
+      const ox = Math.cos(ang) * rad * S0 * 1.3, oz = Math.sin(ang) * rad * S0 * 0.75, oy = Math.pow(t, 1.4) * S0 * 0.5 * (1 - rad * 0.6);
+      centers.push(cx, cy, cz); offs.push(ox, oy, oz);
+      sizes.push(S0 * (0.75 + (1 - rad) * 0.55 + rc() * 0.25)); shades.push(clamp(oy / (S0 * 0.5), 0, 1) * 0.8 + rc() * 0.2);
     }
-    const g = mergeParts(parts);
-    const p = g.attributes.position, c = g.attributes.color;
-    for (let i = 0; i < p.count; i++) { const k = 0.62 + smooth(-0.4, 0.5, p.getY(i)) * 0.4; c.setXYZ(i, k, k * 1.01, k * 1.04); }
-    g.computeVertexNormals();
-    return g;
+  }
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('center', new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
+  geo.setAttribute('offs', new THREE.InstancedBufferAttribute(new Float32Array(offs), 3));
+  geo.setAttribute('size', new THREE.InstancedBufferAttribute(new Float32Array(sizes), 1));
+  geo.setAttribute('shade', new THREE.InstancedBufferAttribute(new Float32Array(shades), 1));
+  geo.instanceCount = sizes.length;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]), transparent: true, depthWrite: false, fog: true,
+    vertexShader: [
+      'attribute vec3 center; attribute vec3 offs; attribute float size; attribute float shade;',
+      'uniform vec3 uCam; uniform vec2 uWind; varying vec2 vUv; varying float vShade;',
+      '#include <fog_pars_vertex>',
+      'void main() {',
+      // Wrap each cloud into a 3.2 km square around the camera, drifting with the wind.
+      '  vec3 c = center; c.xz = mod(c.xz + uWind - uCam.xz + 1600.0, 3200.0) - 1600.0 + uCam.xz; c.y += max(0.0, uCam.y - 20.0) * 0.5;',
+      '  vec4 mvPosition = modelViewMatrix * vec4(c + offs, 1.0);',
+      '  float a = size * 12.9898; vec2 p = position.xy * size; p = vec2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);',
+      '  mvPosition.xy += p; vUv = uv; vShade = shade;',
+      '  gl_Position = projectionMatrix * mvPosition;',
+      '  #include <fog_vertex>',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uSky; varying vec2 vUv; varying float vShade;',
+      '#include <fog_pars_fragment>',
+      'void main() {',
+      '  vec4 t = texture2D(uTex, vUv);',
+      '  if (t.a < 0.01) discard;',
+      '  vec3 base = mix(vec3(0.74, 0.77, 0.84), vec3(1.0), vShade) * t.rgb;',
+      '  gl_FragColor = vec4(base * (uSky * 0.95 + uSun * (0.4 + 0.45 * vShade)), min(1.0, t.a * 1.15));',
+      '  #include <tonemapping_fragment>',
+      '  #include <encodings_fragment>',
+      '  #include <fog_fragment>',
+      '}'
+    ].join('\n')
   });
-  for (let i = 0; i < 46; i++) {
-    const m = new THREE.Mesh(variants[i % 3], cloudMat);
-    const s = 34 + rnd() * 60;
-    m.scale.set(s, s * (0.55 + rnd() * 0.4), s * (0.7 + rnd() * 0.4));
-    m.rotation.y = rnd() * TAU;
-    m.userData.base = new THREE.Vector3((rnd() - 0.5) * 3200, 230 + rnd() * 140, (rnd() - 0.5) * 3200);
-    scene.add(m); clouds.push(m);
-  }
+  Object.assign(mat.uniforms, cloudU);
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2;
+  scene.add(mesh);
 }
+let hemiLight = null;
 function updClouds() {
-  const wx = time * 4, wz = time * 1.5;
-  for (const m of clouds) {
-    const b = m.userData.base;
-    let x = ((b.x + wx - camera.position.x) % 3200 + 4800) % 3200 - 1600;
-    let z = ((b.z + wz - camera.position.z) % 3200 + 4800) % 3200 - 1600;
-    m.position.set(camera.position.x + x, b.y + Math.max(0, camera.position.y - 20) * 0.5, camera.position.z + z);
-  }
+  cloudU.uCam.value.copy(camera.position); cloudU.uWind.value.set(time * 4, time * 1.5);
+  // Light the clouds with whatever the sun and sky are doing (dawn, dusk, night, overcast).
+  hemiLight = hemiLight || scene.children.find(o => o.isHemisphereLight);
+  cloudU.uSun.value.copy(sun.color).multiplyScalar(sun.intensity / 2.2);
+  if (hemiLight) cloudU.uSky.value.copy(hemiLight.color).multiplyScalar(Math.min(1.25, hemiLight.intensity / 0.22));
 }

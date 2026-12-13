@@ -287,7 +287,8 @@ terrainMat.onBeforeCompile = sh => {
       'if (tm > 0.0) {',
       // Two main wheel ruts with braided side lines and raised lips of pushed-up dirt, meandering with
       // the large-scale noise so they never run ruler-straight; they fade out toward the trail edges.
-      '  float rd = td + 0.16 * sin(vUv.x * 1.3 + vUv.y * 0.9) + 0.1 * sin(vUv.x * 0.45 - vUv.y * 1.7 + 1.3) + (tB.r - 0.5) * 0.08;',
+      // Same profile as rutOffset() in world.js, which the bike rides on: keep the two in step.
+      '  float rd = td + 0.16 * sin(vUv.x * 1.3 + vUv.y * 0.9) + 0.1 * sin(vUv.x * 0.45 - vUv.y * 1.7 + 1.3);',
       '  float g1 = exp(-pow((rd - 0.8) / 0.2, 2.0));',
       '  float g2 = exp(-pow((rd - 0.42) / 0.1, 2.0)) * 0.45 + exp(-pow((rd - 1.32) / 0.13, 2.0)) * 0.5;',
       '  float lip = exp(-pow((rd - 1.08) / 0.12, 2.0)) * 0.5 + exp(-pow((rd - 0.55) / 0.1, 2.0)) * 0.25;',
