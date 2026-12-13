@@ -98,6 +98,7 @@ function start(data) {
     Object.assign(bike, { x: data.x, z: data.z, yaw: data.yaw || 0, y: groundH(data.x, data.z) });
     score = data.score || 0; camMode = data.camMode || 0;
   } else {
+    if (W.spawn) { bike.x = W.spawn[0]; bike.z = W.spawn[1]; bike.yaw = W.spawn[2]; }
     refreshNearRamps(bike.x, bike.z);
     bike.y = groundH(bike.x, bike.z);
   }

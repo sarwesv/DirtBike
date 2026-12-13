@@ -20,6 +20,7 @@ const SURF = {
 let wetness = 0; // set by the weather; rain turns grass slick and dirt to mud
 function surfaceAt(x, z, depth) {
   const th = terrainH(x, z);
+  if (W.arena) return groundH(x, z) > th + 0.05 ? SURF.ramp : SURF.trail;
   if (W.ice && th < WATER) return SURF.ice;
   if (depth > 0) return SURF.water;
   if (groundH(x, z) > th + 0.05) return SURF.ramp;
@@ -46,7 +47,8 @@ function crash(reason) {
 }
 function resetBike(fromHistory) {
   let p = { x: bike.x, z: bike.z, yaw: bike.yaw };
-  if (fromHistory || terrainH(bike.x, bike.z) < WATER + 0.3) p = hist[0] || { x: 0, z: 5, yaw: 0 };
+  const home = W.spawn ? { x: W.spawn[0], z: W.spawn[1], yaw: W.spawn[2] } : { x: 0, z: 5, yaw: 0 };
+  if (fromHistory || terrainH(bike.x, bike.z) < WATER + 0.3) p = hist[0] || home;
   if (fromHistory && typeof raceRespawn === 'function' && raceRespawn()) p = raceRespawn(); // races restart at the last checkpoint
   refreshNearRamps(p.x, p.z);
   Object.assign(bike, { x: p.x, z: p.z, y: groundH(p.x, p.z), yaw: p.yaw, speed: 0, slide: 0, whip: 0, whipVel: 0, vy: 0, vx: 0, vz: 0, pitch: 0, pitchVel: 0, yawVel: 0, lean: 0, wheelie: 0, grounded: true, crashed: false, roll: 0, air: 0 });
@@ -241,6 +243,11 @@ function step(dt) {
     if (b.y <= g) land(g);
   }
   if (!b.crashed) collide();
+  // Indoors the hoardings keep the bike on the arena floor.
+  if (W.arena && !b.crashed) {
+    const nx = clamp(b.x, ARENA.x0, ARENA.x1), nz = clamp(b.z, ARENA.z0, ARENA.z1);
+    if (nx !== b.x || nz !== b.z) { b.x = nx; b.z = nz; hitSide(b.grounded ? Math.abs(b.speed) : Math.hypot(b.vx, b.vz)); }
+  }
   if (!b.crashed) checkFlags();
   if (!b.crashed) raceStep();
   if (!b.crashed) checkCaches();

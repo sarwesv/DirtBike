@@ -56,7 +56,13 @@ const WORLDS = [
     desert: 0, mount: 0.5, mountCover: 0.05, base: 2, hills: 1.45, forest: -0.35, trees: 50, bushes: 140, rocks: 2.4, snowLine: 120, treeLine: 70,
     fog: 0.002, horizon: '#c4c8cc', top: '#6b8aa8', below: '#8a8a84', sun: '#f6efe2', bushTint: [1.15, 0.72, 1.12],
     pal: { grassA: '#566a36', grassB: '#7a5878', dry: '#8a7a4a', dirt: '#5d4a3a', rock: '#7d7a74', rockB: '#5b5853' } }
+  ,{ id: 'arena', name: 'Supercross Arena', blurb: 'Indoors under the lights: whoops, a rhythm lane and a finish-line triple, ringed by tuff blocks and a packed crowd.', swatch: '#3a3d48',
+    arena: true, noGrass: true, desert: 0, dunes: 0, mount: 0, mountCover: 0, base: 0, hills: 0, forest: -1, trees: 0, bushes: 0, rocks: 0, snowLine: 999, treeLine: -99,
+    fog: 0.0042, horizon: '#1b1c21', top: '#1b1c21', below: '#1b1c21', sun: '#fff3dc', spawn: [-240, 0, Math.PI / 2],
+    pal: { dirt: '#5e422a', grassA: '#56402a', grassB: '#5e422a', dry: '#6a4c30' } }
 ].map(w => Object.assign({}, WORLD_DEFAULTS, w));
+// Indoor arena: the floor rectangle the bike is kept inside (inside the hoardings) and its height.
+const ARENA = { x0: -269, x1: -111, z0: -15, z1: 75 }, ARENA_Y = 9;
 let W = WORLDS[0];
 const worldHasNoGrass = () => W.noGrass; // for code that has its own local `W`
 // Open Country keeps the original flag ids so earlier saves still count.
@@ -101,6 +107,10 @@ function mountainH(x, z, mm) {
 const trailAt = (x, z) => trailDistS(x, z);
 let lastTrailD = 99;
 function rawHeight(x, z) {
+  if (W.arena) {
+    lastTrailD = Math.max(0, mxDist(x, z) - 2.2);
+    return ARENA_Y + mxBank(x, z) + noise(x * 0.07 + 0.5, z * 0.07 + 0.5) * 0.08;
+  }
   const hills = fbm(x * 0.0032 + 11.3, z * 0.0032 - 7.7, 4) * 24 * W.hills;
   const mm = mountainMask(x, z);
   const td = trailDistS(x, z), ad = Math.abs(td);
@@ -188,11 +198,14 @@ function mxBank(x, z) {
   return smooth(MX.r - 3, MX.r + 6, r) * smooth(MX.r + 15, MX.r + 9, r) * 1.8 * smooth(0, 10, into);
 }
 const inMX = (x, z) => mxOutside(x, z) < 26;
-/* Supercross layout. Eastbound (z = 0): a tight whoops section. Westbound (z = 60): a rhythm lane of three
-   rollers to double, then the big finish-line triple (kicker and a landing ramp facing back at it). */
 const MX_RAMPS = [];
-for (let k = 0; k < 11; k++) MX_RAMPS.push([-222 + k * 5.2, 0, Math.PI / 2, 5, 7, 0.95, 'arch']);
-MX_RAMPS.push([-158, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-167, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-176, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'],
+for (let k = 0; k < 8; k++) MX_RAMPS.push([-215 + k * 6, 0, Math.PI / 2, 6, 7, 0.7, 'arch']);
+MX_RAMPS.push([-165, 60, -Math.PI / 2, 22, 7, 2.4, 'table'], [-188, 60, -Math.PI / 2, 8, 6, 2.0, 'kick'], [-206, 60, Math.PI / 2, 10, 6, 2.0, 'kick']);
+/* Supercross Arena layout on the same loop. Eastbound (z = 0): a tight whoops section. Westbound (z = 60): a
+   rhythm lane of three rollers to double, then the big finish-line triple (kicker and a landing facing it). */
+const SX_RAMPS = [];
+for (let k = 0; k < 11; k++) SX_RAMPS.push([-222 + k * 5.2, 0, Math.PI / 2, 5, 7, 0.95, 'arch']);
+SX_RAMPS.push([-158, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-167, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-176, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'],
   [-191, 60, -Math.PI / 2, 9, 7, 2.6, 'kick'], [-214, 60, Math.PI / 2, 11, 7, 2.6, 'kick']);
 // Tuff blocks every 2.6 m along both edges of the track, alternating colours (a: facing, c: colour).
 const MX_BLOCKS = [];
@@ -207,11 +220,8 @@ const MX_BLOCKS = [];
     for (const sd of [-1, 1]) MX_BLOCKS.push({ x: x + nx * 5.3 * sd, z: z + nz * 5.3 * sd, a: Math.atan2(nx, nz), c: (i + (sd > 0 ? 1 : 0)) % 2 });
   }
 }
-// Stadium furniture the bike can hit: grandstand fronts along both straights, the finish-arch posts.
-const SX_STANDS = [{ z: -22, face: 1 }, { z: 82, face: -1 }], SX_X0 = -236, SX_X1 = -144, SX_ARCH_X = -228;
-const SX_OBS = [];
-for (const st of SX_STANDS) for (let x = SX_X0; x <= SX_X1; x += 5) SX_OBS.push({ x, z: st.z - st.face * 2.5, r: 3, top: 9, kind: 'stand' });
-SX_OBS.push({ x: SX_ARCH_X, z: -6.4, r: 0.4, top: 7, kind: 'post' }, { x: SX_ARCH_X, z: 6.4, r: 0.4, top: 7, kind: 'post' });
+// The finish-arch posts are the only furniture on the arena floor (the hoardings keep the bike in).
+const SX_ARCH_X = -228, SX_OBS = [{ x: SX_ARCH_X, z: -6.4, r: 0.4, top: 7, kind: 'post' }, { x: SX_ARCH_X, z: 6.4, r: 0.4, top: 7, kind: 'post' }];
 
 /* ---------- Deterministic chunk contents ---------- */
 const dataCache = new Map();
@@ -224,10 +234,16 @@ function getChunkData(cx, cz) {
   d = { trees: [], oaks: [], cacti: [], rocks: [], bushes: [], ramps: [], flags: [], obs: [], cabins: [], caches: [], keep: [] };
   const x0 = cx * CS, z0 = cz * CS;
   const inChunk = (x, z) => x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS;
+  if (W.arena) {
+    // Indoors there is only the supercross set: its jumps, tuff blocks and the finish arch.
+    SX_RAMPS.forEach(p => { if (inChunk(p[0], p[1])) d.ramps.push(makeRamp(...p)); });
+    MX_BLOCKS.forEach(b => { if (inChunk(b.x, b.z)) d.obs.push({ x: b.x, z: b.z, y: terrainH(b.x, b.z), r: 0.55, top: 0.62, kind: 'block' }); });
+    SX_OBS.forEach(o => { if (inChunk(o.x, o.z)) d.obs.push(Object.assign({ y: terrainH(o.x, o.z) }, o)); });
+    dataCache.set(key, d);
+    return d;
+  }
   PRESET_RAMPS.forEach(p => { if (inChunk(p[0], p[1])) d.ramps.push(makeRamp(...p)); });
   MX_RAMPS.forEach(p => { if (inChunk(p[0], p[1])) d.ramps.push(makeRamp(...p)); });
-  MX_BLOCKS.forEach(b => { if (inChunk(b.x, b.z)) d.obs.push({ x: b.x, z: b.z, y: terrainH(b.x, b.z), r: 0.55, top: 0.62, kind: 'block' }); });
-  SX_OBS.forEach(o => { if (inChunk(o.x, o.z)) d.obs.push(Object.assign({ y: terrainH(o.x, o.z) }, o)); });
   PRESET_FLAGS.forEach((p, i) => { if (inChunk(p[0], p[1])) d.flags.push({ id: flagPrefix() + 'p' + i, x: p[0], z: p[1], y: terrainH(p[0], p[1]) }); });
   for (let i = 0; i < 2; i++) {
     const roll = rng(), x = x0 + 15 + rng() * (CS - 30), z = z0 + 15 + rng() * (CS - 30), a = rng() * TAU, L = 9 + rng() * 6, W = 4 + rng() * 1.5, H = 1.6 + rng() * 2.4;
@@ -345,7 +361,7 @@ function refreshNearRamps(x, z) { nearRamps = rampsAround(x, z); }
 // Wheel ruts worn into trails, in metres (negative down in a rut): the same profile the ground shader
 // draws, so the bike bumps across them and settles into them.
 function rutOffset(x, z) {
-  let td = Math.abs(trailAt(x, z));
+  let td = W.arena ? 99 : Math.abs(trailAt(x, z));
   const md = mxDist(x, z);
   if (md < 8) td = Math.min(td, Math.max(0, md - 2.2));
   if (td > 2.6) return 0;

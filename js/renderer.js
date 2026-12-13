@@ -354,6 +354,15 @@ const tmpA = [0, 0, 0], tmpB = [0, 0, 0];
 let lastGrass = 0;
 const lastMW = [0, 0, 0, 0]; // dirt, rock, sand, snow
 function terrainColor(h, ny, x, z, out, far, td = 99) {
+  if (W.arena) {
+    // Arena floor: groomed dirt everywhere, a little darker and damper on the racing line.
+    const n = (noise(x * 0.05, z * 0.05) + 1) / 2;
+    mix3(COL.dirt, COL.dry, n * 0.35, out);
+    const line = 1 - smooth(1.5, 4.5, td);
+    out[0] *= 1 - line * 0.18; out[1] *= 1 - line * 0.2; out[2] *= 1 - line * 0.22;
+    lastMW[0] = 1; lastMW[1] = lastMW[2] = lastMW[3] = 0;
+    return;
+  }
   const des = desertness(x, z);
   const nA = (noise(x * 0.012 + 3, z * 0.012 - 2) + 1) / 2, nB = (noise(x * 0.05, z * 0.05) + 1) / 2;
   mix3(COL.grassA, COL.grassB, nA, tmpA);

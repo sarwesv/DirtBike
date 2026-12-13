@@ -27,7 +27,7 @@ const EVENTS = [
   { id: 'marathon', name: 'Trail Marathon', build: () => trailRoute(1, 3000) },
   { id: 'back', name: 'Backtrail', build: () => trailRoute(-1, 1500) },
   { id: 'loop', name: 'Meadow Loop', build: () => loopRoute() },
-  { id: 'mx', name: 'Supercross', build: () => mxRoute() }
+  { id: 'mx', get name() { return W.arena ? 'Supercross' : 'MX Track'; }, build: () => mxRoute() }
 ];
 // Three laps of the motocross park: whoops on the south straight, tabletop and double on the north.
 function mxRoute() {
@@ -217,7 +217,8 @@ function renderEvents() {
   if (!wrap) return;
   wrap.textContent = '';
   EVENTS.forEach((ev, i) => {
-    if (ev.id !== 'loop' && ev.build().fallback) return; // this map's trail is blocked; only the loop runs here
+    if (W.arena && ev.id !== 'mx') return; // indoors there is only the supercross track
+    if (!W.arena && ev.id !== 'loop' && ev.build().fallback) return; // this map's trail is blocked; only the loop runs here
     const rec = raceRecords[recKey(ev)];
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'event';

@@ -541,6 +541,7 @@ function updateChunks(all) {
    Soft cumulus: each cloud is a cluster of camera-facing puffs (flat-bottomed, heaped on top), all drawn in
    one instanced batch. Puffs are lit by the current sun and sky, brighter on top and greyer underneath. */
 const CLOUD_N = 46;
+let cloudMesh = null; // hidden indoors
 const cloudU = { uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2() }, uTex: { value: null }, uSun: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(1, 1, 1) } };
 {
   // Puff texture: a soft round blob with a billowy fbm edge, shaded lighter toward its top.
@@ -610,7 +611,7 @@ const cloudU = { uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE
   });
   Object.assign(mat.uniforms, cloudU);
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2;
-  scene.add(mesh);
+  scene.add(mesh); cloudMesh = mesh;
 }
 let hemiLight = null;
 function updClouds() {

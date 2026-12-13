@@ -17,7 +17,8 @@ let envSet = { time: 'day', weather: 'auto' };
 try { Object.assign(envSet, JSON.parse(localStorage.getItem(ENV_KEY) || '{}')); } catch (e) {}
 let tod = (TIMES.find(t => t.id === envSet.time) || TIMES[0]).tod || 0.4;
 let nightness = 0, envRebuildT = 0;
-const activeWeather = () => envSet.weather !== 'auto' ? envSet.weather : W.id === 'tundra' ? 'snow' : W.id === 'swamp' ? 'rain' : 'clear';
+// Indoors there is no weather.
+const activeWeather = () => W.arena ? 'clear' : envSet.weather !== 'auto' ? envSet.weather : W.id === 'tundra' ? 'snow' : W.id === 'swamp' ? 'rain' : 'clear';
 
 /* ---------- Sky objects: stars and headlight ---------- */
 const stars = (() => {
@@ -75,6 +76,8 @@ function sunDirFor(t) {
 }
 // Rebuilding the image-based light is expensive, so `rebuild` is only passed on changes (and every few seconds in Cycle).
 function applyTimeOfDay(rebuild) {
+  if (W.arena) { arenaLighting(rebuild); return; }
+  sky.visible = true; if (typeof cloudMesh !== 'undefined') cloudMesh.visible = true;
   const sd = sunDirFor(tod), y = sd.y, wx = activeWeather();
   const storm = wx === 'rain' ? 1 : wx === 'snow' ? 0.6 : 0;
   nightness = smooth(0.02, -0.16, y);
@@ -145,6 +148,21 @@ function weatherTick(dt) {
     snowGeo.attributes.position.needsUpdate = true;
   }
   rainAudio(rainAmt);
+}
+
+// Indoors: no sky, stars, clouds, weather or time of day; the roof rigs light the floor from overhead.
+function arenaLighting(rebuild) {
+  sky.visible = false; if (typeof cloudMesh !== 'undefined') cloudMesh.visible = false;
+  nightness = 0;
+  SUN_DIR.set(0.18, 1, 0.3).normalize();
+  sun.intensity = 1.7; sun.color.copy(lin('#fff3dc'));
+  scene.children.forEach(o => { if (o.isHemisphereLight) o.intensity = 0.4; });
+  renderer.toneMappingExposure = 1.05;
+  HORIZON.copy(typeof post !== 'undefined' && post ? lin(W.horizon) : new THREE.Color(W.horizon));
+  scene.fog.density = W.fog;
+  stars.material.opacity = 0; headlight.intensity = 0;
+  if (rebuild) buildEnv();
+  envLabels();
 }
 
 /* ---------- Buttons on the title / pause screen ---------- */

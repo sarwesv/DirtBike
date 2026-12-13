@@ -726,7 +726,8 @@ function setWorld(id, initial) {
   farRegion = null; farJob = null;
   { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < TRACKS; i++) trackMesh.setMatrixAt(i, z); trackMesh.instanceMatrix.needsUpdate = true; }
   hist.length = 0;
-  bike.x = 0; bike.z = 5; bike.yaw = 0;
+  bike.x = W.spawn ? W.spawn[0] : 0; bike.z = W.spawn ? W.spawn[1] : 5; bike.yaw = W.spawn ? W.spawn[2] : 0;
+  if (typeof renderEvents === 'function') renderEvents();
   resetBike(false);
   updateFar(true); updateChunks(true); updateGrass(true);
   refreshMap(); findNearest();
