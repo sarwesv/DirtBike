@@ -6,21 +6,24 @@
 'use strict';
 
 let stadium = null;
-// One row of seated fans, 12 m per tile, in two frames: arms down, and with some of them cheering.
+// One row of seated fans, life size (16 people per 12 m tile, on a 1.6 m tall riser), in two frames:
+// arms down, and with some of them cheering.
 // Both frames place everyone identically, so swapping them reads as the crowd reacting.
 function crowdFrame(cheer) {
   return canvasTex(1024, 128, (x, Wd, Ht) => {
     const rnd = mulberry32(4711), shirts = ['#ffcf33', '#2f6fd6', '#e9e5da', '#d42b2b', '#1d1d20', '#ff7a00', '#46b04a', '#7ae0ff', '#8a3fb8', '#f4f1e8'];
     const skins = ['#f1c9a5', '#e0ac69', '#c68b59', '#8d5524', '#5c3a1e'], hairs = ['#2b1d14', '#5a3a22', '#141414', '#c9a25e', '#8a5a2b'];
     x.fillStyle = '#1e2024'; x.fillRect(0, 0, Wd, Ht);
-    const n = 24, w = Wd / n;
+    const n = 16, w = Wd / n;
     for (let i = 0; i < n; i++) {
       const cx = (i + 0.5) * w + (rnd() - 0.5) * 6, empty = rnd() < 0.08, shirt = shirts[Math.floor(rnd() * shirts.length)];
       const skin = skins[Math.floor(rnd() * skins.length)], hair = hairs[Math.floor(rnd() * hairs.length)], cap = rnd() < 0.3 ? shirts[Math.floor(rnd() * shirts.length)] : null;
       const up = rnd() < 0.45, flag = rnd() < 0.08, lean = (rnd() - 0.5) * 4, tall = rnd() * 8;
+      // Each fan is drawn 1.4x about their seat so they fill the row (heads near the top of the riser).
+      x.save(); x.translate(cx, Ht); x.scale(1.4, 1.4); x.translate(-cx, -Ht);
       // Seat back.
       x.fillStyle = '#34373d'; x.fillRect(cx - 17, 70, 34, 58); x.fillStyle = '#2a2c31'; x.fillRect(cx - 17, 70, 34, 4);
-      if (empty) continue;
+      if (empty) { x.restore(); continue; }
       const sy = 64 - tall, hx = cx + lean;
       // Torso with rounded shoulders, shaded toward the bottom.
       const grd = x.createLinearGradient(0, sy + 18, 0, Ht); grd.addColorStop(0, shirt); grd.addColorStop(1, '#101114');
@@ -38,6 +41,7 @@ function crowdFrame(cheer) {
       x.beginPath(); x.ellipse(hx, sy + 4, 8, 9.5, 0, 0, TAU); x.fill();
       x.fillStyle = cap || hair; x.beginPath(); x.ellipse(hx, sy - 1, 8.4, 5.5, 0, Math.PI, TAU); x.fill();
       if (cap) x.fillRect(hx - 2, sy - 1, 12, 3);
+      x.restore();
     }
   });
 }
@@ -107,16 +111,16 @@ function buildStadium() {
     pad.position.set(0, flat + 0.65, -0.2); g.add(pad);
     const board = new THREE.Mesh(tileU(new THREE.PlaneGeometry(sd.len, 1.0), sd.len / 40), sponsorMat);
     board.position.set(0, flat + 0.7, 0.01); g.add(board);
-    // Grandstand: seven tiers of fans rising back from the hoarding.
+    // Grandstand: six tiers of life-size fans rising back from the hoarding.
     const parts = [];
-    for (let k = 0; k < 7; k++) {
-      const top = flat + 2 + k * 1.05, zk = -2 - k * 1.3;
-      parts.push([new THREE.BoxGeometry(sd.len + 24, top - flat + 1, 1.3), '#6f6e6a', mtx(0, (top + flat - 1) / 2, zk)]);
+    for (let k = 0; k < 6; k++) {
+      const top = flat + 2.2 + k * 1.6, zk = -2.2 - k * 1.75;
+      parts.push([new THREE.BoxGeometry(sd.len + 24, top - flat + 1, 1.75), '#6f6e6a', mtx(0, (top + flat - 1) / 2, zk)]);
       // Each row of fans (one per tier) starts the tile at a different point so rows don't line up.
-      const geo = tileU(new THREE.PlaneGeometry(sd.len + 24, 1.0), (sd.len + 24) / 12), uv = geo.attributes.uv, off = (k * 0.37) % 1;
+      const geo = tileU(new THREE.PlaneGeometry(sd.len + 24, 1.6), (sd.len + 24) / 12), uv = geo.attributes.uv, off = (k * 0.37) % 1;
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + off);
       const riser = new THREE.Mesh(geo, crowdMats[0]); riser.userData = { a: crowdMats[0], b: crowdMats[1] };
-      riser.position.set(0, top + 0.5, zk + 0.66); g.add(riser); crowdRows.push(riser);
+      riser.position.set(0, top + 0.8, zk + 0.88); g.add(riser); crowdRows.push(riser);
     }
     // Back wall from the floor to the roof.
     parts.push([new THREE.BoxGeometry(sd.len + 2 * OUT, roofY - flat + 2, 0.8), '#2a2c31', mtx(0, (roofY + flat) / 2, -OUT)]);
