@@ -191,7 +191,9 @@ body {
   padding-block: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, rgba(20,22,15,.15) 0%, rgba(20,22,15,.55) 55%, rgba(20,22,15,.88) 100%);
 }
-.card { width: min(1060px, 100%); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 24px 44px; align-items: center; padding-block: 12px; }
+.card { width: min(1060px, 100%); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 24px 44px; align-items: start; padding-block: 12px; }
+/* Title and Ride stay pinned at the top while the garage column scrolls past. */
+.intro { position: sticky; top: 0; align-self: start; }
 .intro { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .garage { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .garage h2 { margin: 0; }
@@ -270,9 +272,7 @@ body {
 .controls span { color: var(--muted); }
 .controls span em { color: var(--text); font-style: normal; }
 .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-/* A second Ride button at the top of the garage, so a sideways phone can start without scrolling. */
-.garage-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cta.cta-sm { font-size: 16px; padding: 10px 24px; }
+
 .cta {
   font: 700 22px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; cursor: pointer;
   background: var(--plate); color: var(--plate-ink); border: none; border-radius: 10px 10px 18px 18px; padding: 14px 34px;
@@ -290,6 +290,7 @@ body {
 @media (pointer: coarse) { .controls { display: none; } .touch-note { display: block; } }
 @media (max-width: 860px) {
   .card { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .intro { position: static; }
   .bikes { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
   .bike { flex: 0 0 min(230px, 72vw); scroll-snap-align: start; }
   .worlds { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
@@ -305,7 +306,8 @@ body {
 }
 @media (max-height: 560px) { .controls { display: none; } }
 @media (max-height: 560px) and (min-width: 600px) {
-  .card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; align-items: center; }
+  .card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; align-items: start; }
+  .intro { position: sticky; }
   .intro { gap: 10px; }
   .card h1 { font-size: clamp(34px, 9vh, 56px); }
   .card p { font-size: 15px; }
