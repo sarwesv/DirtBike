@@ -715,6 +715,7 @@ function setWorld(id, initial) {
   applyWorldLook();
   document.querySelectorAll('.world').forEach(e => e.setAttribute('aria-pressed', String(e.dataset.id === W.id)));
   const note = $('worldNote'); if (note) note.textContent = W.blurb;
+  if (typeof buildStadium === 'function') buildStadium(); // sits on this map's ground
   if (initial) return;
   endRace(false);
   dataCache.clear();

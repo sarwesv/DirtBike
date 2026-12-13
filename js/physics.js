@@ -101,7 +101,9 @@ function collide() {
       const dx = bike.x - o.x, dz = bike.z - o.z, rr = o.r + 0.5;
       if (dx * dx + dz * dz > rr * rr || bike.y > o.y + o.top || bike.y + 1.7 < o.y) continue;
       const hs = bike.grounded ? Math.abs(bike.speed) : Math.hypot(bike.vx, bike.vz);
-      if (hs > 8.5) return crash(o.kind === 'tree' ? 'Met a pine tree head-on' : o.kind === 'cactus' ? 'Hugged a cactus' : o.kind === 'cabin' ? 'Rode into a cabin wall' : 'Hit a boulder');
+      // Tuff blocks are plastic: they shove the bike back onto the track but never put you down.
+      if (o.kind === 'block') { const dd = Math.hypot(dx, dz) || 0.01; bike.x = o.x + dx / dd * rr; bike.z = o.z + dz / dd * rr; hitSide(hs); continue; }
+      if (hs > 8.5) return crash(o.kind === 'tree' ? 'Met a pine tree head-on' : o.kind === 'cactus' ? 'Hugged a cactus' : o.kind === 'cabin' ? 'Rode into a cabin wall' : o.kind === 'stand' ? 'Rode into the grandstand' : o.kind === 'post' ? 'Clipped the finish arch' : 'Hit a boulder');
       const dd = Math.sqrt(dx * dx + dz * dz) || 0.01;
       bike.x = o.x + dx / dd * rr; bike.z = o.z + dz / dd * rr;
       bike.speed *= -0.25; bike.vx *= -0.25; bike.vz *= -0.25;

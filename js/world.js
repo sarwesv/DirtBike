@@ -188,9 +188,30 @@ function mxBank(x, z) {
   return smooth(MX.r - 3, MX.r + 6, r) * smooth(MX.r + 15, MX.r + 9, r) * 1.8 * smooth(0, 10, into);
 }
 const inMX = (x, z) => mxOutside(x, z) < 26;
+/* Supercross layout. Eastbound (z = 0): a tight whoops section. Westbound (z = 60): a rhythm lane of three
+   rollers to double, then the big finish-line triple (kicker and a landing ramp facing back at it). */
 const MX_RAMPS = [];
-for (let k = 0; k < 8; k++) MX_RAMPS.push([-215 + k * 6, 0, Math.PI / 2, 6, 7, 0.7, 'arch']);
-MX_RAMPS.push([-165, 60, -Math.PI / 2, 22, 7, 2.4, 'table'], [-188, 60, -Math.PI / 2, 8, 6, 2.0, 'kick'], [-206, 60, Math.PI / 2, 10, 6, 2.0, 'kick']);
+for (let k = 0; k < 11; k++) MX_RAMPS.push([-222 + k * 5.2, 0, Math.PI / 2, 5, 7, 0.95, 'arch']);
+MX_RAMPS.push([-158, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-167, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-176, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'],
+  [-191, 60, -Math.PI / 2, 9, 7, 2.6, 'kick'], [-214, 60, Math.PI / 2, 11, 7, 2.6, 'kick']);
+// Tuff blocks every 2.6 m along both edges of the track, alternating colours (a: facing, c: colour).
+const MX_BLOCKS = [];
+{
+  const L1 = MX.x1 - MX.x0, LT = Math.PI * MX.r, total = 2 * L1 + 2 * LT;
+  for (let s = 0, i = 0; s < total; s += 2.6, i++) {
+    let x, z, nx, nz;
+    if (s < L1) { x = MX.x0 + s; z = MX.z0; nx = 0; nz = -1; }
+    else if (s < L1 + LT) { const a = -Math.PI / 2 + (s - L1) / MX.r; x = MX.x1 + Math.cos(a) * MX.r; z = MX.cz + Math.sin(a) * MX.r; nx = Math.cos(a); nz = Math.sin(a); }
+    else if (s < 2 * L1 + LT) { x = MX.x1 - (s - L1 - LT); z = MX.z1; nx = 0; nz = 1; }
+    else { const a = Math.PI / 2 + (s - 2 * L1 - LT) / MX.r; x = MX.x0 + Math.cos(a) * MX.r; z = MX.cz + Math.sin(a) * MX.r; nx = Math.cos(a); nz = Math.sin(a); }
+    for (const sd of [-1, 1]) MX_BLOCKS.push({ x: x + nx * 5.3 * sd, z: z + nz * 5.3 * sd, a: Math.atan2(nx, nz), c: (i + (sd > 0 ? 1 : 0)) % 2 });
+  }
+}
+// Stadium furniture the bike can hit: grandstand fronts along both straights, the finish-arch posts.
+const SX_STANDS = [{ z: -22, face: 1 }, { z: 82, face: -1 }], SX_X0 = -236, SX_X1 = -144, SX_ARCH_X = -228;
+const SX_OBS = [];
+for (const st of SX_STANDS) for (let x = SX_X0; x <= SX_X1; x += 5) SX_OBS.push({ x, z: st.z - st.face * 2.5, r: 3, top: 9, kind: 'stand' });
+SX_OBS.push({ x: SX_ARCH_X, z: -6.4, r: 0.4, top: 7, kind: 'post' }, { x: SX_ARCH_X, z: 6.4, r: 0.4, top: 7, kind: 'post' });
 
 /* ---------- Deterministic chunk contents ---------- */
 const dataCache = new Map();
@@ -205,6 +226,8 @@ function getChunkData(cx, cz) {
   const inChunk = (x, z) => x >= x0 && x < x0 + CS && z >= z0 && z < z0 + CS;
   PRESET_RAMPS.forEach(p => { if (inChunk(p[0], p[1])) d.ramps.push(makeRamp(...p)); });
   MX_RAMPS.forEach(p => { if (inChunk(p[0], p[1])) d.ramps.push(makeRamp(...p)); });
+  MX_BLOCKS.forEach(b => { if (inChunk(b.x, b.z)) d.obs.push({ x: b.x, z: b.z, y: terrainH(b.x, b.z), r: 0.55, top: 0.62, kind: 'block' }); });
+  SX_OBS.forEach(o => { if (inChunk(o.x, o.z)) d.obs.push(Object.assign({ y: terrainH(o.x, o.z) }, o)); });
   PRESET_FLAGS.forEach((p, i) => { if (inChunk(p[0], p[1])) d.flags.push({ id: flagPrefix() + 'p' + i, x: p[0], z: p[1], y: terrainH(p[0], p[1]) }); });
   for (let i = 0; i < 2; i++) {
     const roll = rng(), x = x0 + 15 + rng() * (CS - 30), z = z0 + 15 + rng() * (CS - 30), a = rng() * TAU, L = 9 + rng() * 6, W = 4 + rng() * 1.5, H = 1.6 + rng() * 2.4;

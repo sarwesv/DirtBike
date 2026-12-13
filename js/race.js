@@ -27,7 +27,7 @@ const EVENTS = [
   { id: 'marathon', name: 'Trail Marathon', build: () => trailRoute(1, 3000) },
   { id: 'back', name: 'Backtrail', build: () => trailRoute(-1, 1500) },
   { id: 'loop', name: 'Meadow Loop', build: () => loopRoute() },
-  { id: 'mx', name: 'MX Track', build: () => mxRoute() }
+  { id: 'mx', name: 'Supercross', build: () => mxRoute() }
 ];
 // Three laps of the motocross park: whoops on the south straight, tabletop and double on the north.
 function mxRoute() {
