@@ -75,15 +75,14 @@ function trailSigned(x, z) {
   trN = nd0;
   const nx = nd1 * TR_F, nz = nd2 * TR_F;
   const gx = nx * (1 + TR_K * ax) + nz * TR_K * bx, gz = nx * TR_K * az + nz * (1 + TR_K * bz);
-  return (nd0 - trailC) / Math.max(1e-7, Math.hypot(gx, gz));
+  // Distance = value / slope. Where the noise flattens the slope collapses and the estimate overshoots,
+  // pinching the trail to a thread; a floor on the slope keeps it full width (it widens a little instead).
+  return (nd0 - trailC) / Math.max(0.55 * TR_F, Math.hypot(gx, gz));
 }
 trailSigned(20, 10); trailC = trN; // put a trail right through the starting meadow
-// Signed metres from the trail centre. Trails thin out and vanish on tall mountain ridges.
-function trailDistS(x, z, mount) {
-  const s = 1 - smooth(22, 50, mount);
-  if (s < 0.02) return 99;
-  return clamp(trailSigned(x, z) / s, -99, 99);
-}
+// Signed metres from the trail centre. Trails run everywhere at full width; mountains are cut into
+// a pass where one crosses them (see rawHeight).
+function trailDistS(x, z) { return clamp(trailSigned(x, z), -99, 99); }
 // Mountain height (before the world's scale): broad ridged massifs, plus sharper ridged detail that
 // grows with altitude, so peaks get aretes, gullies and steep faces while the foothills stay rideable.
 function mountainH(x, z, mm) {
@@ -99,19 +98,16 @@ function mountainH(x, z, mm) {
   }
   return mm * Math.max(0, base + k * (d - 0.55) * 32);
 }
-function mountainAt(x, z) {
-  const mm = mountainMask(x, z);
-  if (mm <= 0) return 0;
-  const d2 = x * x + z * z;
-  return mountainH(x, z, mm) * W.mount * (d2 < 170 * 170 ? smooth(90, 170, Math.sqrt(d2)) : 1);
-}
-const trailAt = (x, z) => trailDistS(x, z, mountainAt(x, z));
+const trailAt = (x, z) => trailDistS(x, z);
 let lastTrailD = 99;
 function rawHeight(x, z) {
   const hills = fbm(x * 0.0032 + 11.3, z * 0.0032 - 7.7, 4) * 24 * W.hills;
   const mm = mountainMask(x, z);
+  const td = trailDistS(x, z), ad = Math.abs(td);
   let mount = 0;
-  if (mm > 0) mount = mountainH(x, z, mm) * W.mount;
+  // Where the trail crosses a mountain, carve a pass: the mountain drops away along the trail into a
+  // valley about 90 m wide with sloping walls, so the trail runs through instead of vanishing.
+  if (mm > 0) mount = mountainH(x, z, mm) * W.mount * (1 - 0.85 * (1 - smooth(TR_HALF + 3, TR_HALF + 45, ad)));
   const des = desertness(x, z);
   let dunes = 0;
   if (des > 0) dunes = des * (Math.sin(x * 0.05 + z * 0.018 + noise(x * 0.008, z * 0.008) * 4) * 0.5 + 0.5) * 3.2 * W.dunes;
@@ -126,7 +122,6 @@ function rawHeight(x, z) {
   let padK = 1;
   if (d2 < 170 * 170) { padK = smooth(90, 170, Math.sqrt(d2)); h = lerp(9 + W.base + bumps * 0.4, h, padK); hs = lerp(9 + W.base, hs, padK); }
   // Grade the trail: drop the bumps and half the dunes, sink it a touch, fade it out where it fords a lake.
-  const td = trailDistS(x, z, mount * padK), ad = Math.abs(td);
   lastTrailD = td;
   if (ad < TR_HALF + 6) h = lerp(h, hs - 0.18, (1 - smooth(TR_HALF, TR_HALF + 6, ad)) * smooth(WATER - 0.5, WATER + 1.5, hs));
   const mo = mxOutside(x, z);
