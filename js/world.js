@@ -84,12 +84,26 @@ function trailDistS(x, z, mount) {
   if (s < 0.02) return 99;
   return clamp(trailSigned(x, z) / s, -99, 99);
 }
+// Mountain height (before the world's scale): broad ridged massifs, plus sharper ridged detail that
+// grows with altitude, so peaks get aretes, gullies and steep faces while the foothills stay rideable.
+function mountainH(x, z, mm) {
+  const r = 1 - Math.abs(fbm(x * 0.0026 + 3.1, z * 0.0026 + 9.4, 3)), base = r * r * r * 95;
+  const k = Math.pow(base / 95, 0.7);
+  if (k < 0.02) return mm * base;
+  // Domain-warped ridged multifractal: each octave's crease sharpens where the previous one is high.
+  const wx = x + noise(x * 0.004 + 5.2, z * 0.004 - 1.7) * 45, wz = z + noise(x * 0.004 - 8.1, z * 0.004 + 3.3) * 45;
+  let d = 0, amp = 1, f = 0.009, wt = 1;
+  for (let o = 0; o < 3; o++) {
+    const n = 1 - Math.abs(noise(wx * f + o * 7.1, wz * f - o * 3.7)), v = n * n * wt;
+    d += v * amp; wt = clamp(v * 1.6, 0, 1); amp *= 0.5; f *= 2.13;
+  }
+  return mm * Math.max(0, base + k * (d - 0.55) * 32);
+}
 function mountainAt(x, z) {
   const mm = mountainMask(x, z);
   if (mm <= 0) return 0;
-  const r = 1 - Math.abs(fbm(x * 0.0026 + 3.1, z * 0.0026 + 9.4, 3));
   const d2 = x * x + z * z;
-  return mm * r * r * r * 95 * W.mount * (d2 < 170 * 170 ? smooth(90, 170, Math.sqrt(d2)) : 1);
+  return mountainH(x, z, mm) * W.mount * (d2 < 170 * 170 ? smooth(90, 170, Math.sqrt(d2)) : 1);
 }
 const trailAt = (x, z) => trailDistS(x, z, mountainAt(x, z));
 let lastTrailD = 99;
@@ -97,7 +111,7 @@ function rawHeight(x, z) {
   const hills = fbm(x * 0.0032 + 11.3, z * 0.0032 - 7.7, 4) * 24 * W.hills;
   const mm = mountainMask(x, z);
   let mount = 0;
-  if (mm > 0) { const r = 1 - Math.abs(fbm(x * 0.0026 + 3.1, z * 0.0026 + 9.4, 3)); mount = mm * r * r * r * 95 * W.mount; }
+  if (mm > 0) mount = mountainH(x, z, mm) * W.mount;
   const des = desertness(x, z);
   let dunes = 0;
   if (des > 0) dunes = des * (Math.sin(x * 0.05 + z * 0.018 + noise(x * 0.008, z * 0.008) * 4) * 0.5 + 0.5) * 3.2 * W.dunes;

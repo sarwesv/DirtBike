@@ -361,8 +361,9 @@ function terrainColor(h, ny, x, z, out, far, td = 99) {
   mix3(tmpA, tmpB, des, out);
   let grass = 1 - smooth(0.25, 0.6, des);
   const dirtT = smooth(0.95, 0.86, ny); mix3(COL.dirt, COL.duneB, des, tmpA); mix3(out, tmpA, dirtT, out); grass *= 1 - dirtT;
-  const rockT = smooth(0.84, 0.72, ny); mix3(COL.rock, COL.rockB, nB, tmpA); mix3(out, tmpA, rockT, out); grass *= 1 - rockT;
-  const snowT = smooth(W.snowLine, W.snowLine + 12, h + nB * 6) * smooth(0.55, 0.75, ny); mix3(out, COL.snow, snowT, out); grass *= 1 - snowT;
+  const rockT = smooth(0.86, 0.7, ny); mix3(COL.rock, COL.rockB, nB, tmpA); mix3(out, tmpA, rockT, out); grass *= 1 - rockT;
+  // Snow slides off steep faces, leaving the rock bare on ridges and cliffs.
+  const snowT = smooth(W.snowLine, W.snowLine + 12, h + nB * 6) * smooth(0.64, 0.84, ny); mix3(out, COL.snow, snowT, out); grass *= 1 - snowT;
   if (far && h < W.treeLine) mix3(out, COL.forest, forestness(x, z) * grass * 0.75, out);
   const shoreT = smooth(WATER + 2.0, WATER + 0.6, h); mix3(COL.sand, COL.dune, des, tmpA); mix3(out, tmpA, shoreT, out); grass *= 1 - shoreT;
   mix3(out, COL.wet, smooth(WATER + 0.5, WATER - 0.3, h), out);
@@ -417,7 +418,8 @@ function* terrainGeoGen(ox, oz, N, cell, opts) {
     MM = new Float32Array((W * W + extra) * 4); MM.set(mw); MM.set(mw, base * 4);
     for (let k = 0; k < W * W; k++) {
       P[(base + k) * 3] = pos[k * 3]; P[(base + k) * 3 + 1] = pos[k * 3 + 1] - 8; P[(base + k) * 3 + 2] = pos[k * 3 + 2];
-      for (let q = 0; q < 3; q++) { NN[(base + k) * 3 + q] = nor[k * 3 + q]; CC[(base + k) * 3 + q] = col[k * 3 + q] * 0.8; }
+      // Skirt hangs below the chunk edge to hide gaps against the coarser far terrain; same colour, so no seam line.
+      for (let q = 0; q < 3; q++) { NN[(base + k) * 3 + q] = nor[k * 3 + q]; CC[(base + k) * 3 + q] = col[k * 3 + q]; }
       UU[(base + k) * 2] = uv[k * 2]; UU[(base + k) * 2 + 1] = uv[k * 2 + 1];
     }
     for (const [a, b] of edges) idx.push(a, base + a, b, b, base + a, base + b, a, b, base + a, b, base + b, base + a);
