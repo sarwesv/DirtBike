@@ -58,11 +58,11 @@ const WORLDS = [
     pal: { grassA: '#566a36', grassB: '#7a5878', dry: '#8a7a4a', dirt: '#5d4a3a', rock: '#7d7a74', rockB: '#5b5853' } }
   ,{ id: 'arena', name: 'Supercross Arena', blurb: 'Indoors under the lights: whoops, a rhythm lane and a finish-line triple, ringed by tuff blocks and a packed crowd.', swatch: '#3a3d48',
     arena: true, noGrass: true, desert: 0, dunes: 0, mount: 0, mountCover: 0, base: 0, hills: 0, forest: -1, trees: 0, bushes: 0, rocks: 0, snowLine: 999, treeLine: -99,
-    fog: 0.0042, horizon: '#1b1c21', top: '#1b1c21', below: '#1b1c21', sun: '#fff3dc', spawn: [-240, 0, Math.PI / 2],
+    fog: 0.0026, horizon: '#1b1c21', top: '#1b1c21', below: '#1b1c21', sun: '#fff3dc', spawn: [-306, 0, Math.PI / 2],
     pal: { dirt: '#5e422a', grassA: '#56402a', grassB: '#5e422a', dry: '#6a4c30' } }
 ].map(w => Object.assign({}, WORLD_DEFAULTS, w));
 // Indoor arena: the floor rectangle the bike is kept inside (inside the hoardings) and its height.
-const ARENA = { x0: -269, x1: -111, z0: -15, z1: 75 }, ARENA_Y = 9;
+const ARENA = { x0: -360, x1: -80, z0: -20, z1: 100 }, ARENA_Y = 9;
 let W = WORLDS[0];
 const worldHasNoGrass = () => W.noGrass; // for code that has its own local `W`
 // Open Country keeps the original flag ids so earlier saves still count.
@@ -184,20 +184,26 @@ const PRESET_FLAGS = [[0, 104], [-72, 52], [66, 70]];
 /* Motocross park: a stadium-shaped loop west of the start. Straights run along x at z = 0 and z = 60,
    with banked turns of radius 30 at each end. */
 const MX = { x0: -230, x1: -150, z0: 0, z1: 60, cz: 30, r: 30 };
-function mxEnd(x) { return x < MX.x0 ? MX.x0 : MX.x1; }
+// The Supercross Arena's track: the same stadium shape, twice as long with wider turns.
+const SX = { x0: -300, x1: -140, z0: 0, z1: 80, cz: 40, r: 40 };
+const trk = () => W.arena ? SX : MX;
+function mxEnd(x) { const T = trk(); return x < T.x0 ? T.x0 : T.x1; }
 function mxDist(x, z) {
-  if (x >= MX.x0 && x <= MX.x1) return Math.min(Math.abs(z - MX.z0), Math.abs(z - MX.z1));
-  return Math.abs(Math.hypot(x - mxEnd(x), z - MX.cz) - MX.r);
+  const T = trk();
+  if (x >= T.x0 && x <= T.x1) return Math.min(Math.abs(z - T.z0), Math.abs(z - T.z1));
+  return Math.abs(Math.hypot(x - mxEnd(x), z - T.cz) - T.r);
 }
 function mxOutside(x, z) {
-  const s = x >= MX.x0 && x <= MX.x1 ? Math.abs(z - MX.cz) - MX.r : Math.hypot(x - mxEnd(x), z - MX.cz) - MX.r;
+  const T = trk();
+  const s = x >= T.x0 && x <= T.x1 ? Math.abs(z - T.cz) - T.r : Math.hypot(x - mxEnd(x), z - T.cz) - T.r;
   return Math.max(0, s);
 }
 // Berms: the outside of each turn rises up to 1.8 m, eased in from the straights.
 function mxBank(x, z) {
-  if (x >= MX.x0 && x <= MX.x1) return 0;
-  const cx = mxEnd(x), r = Math.hypot(x - cx, z - MX.cz), into = Math.abs(x - cx);
-  return smooth(MX.r - 3, MX.r + 6, r) * smooth(MX.r + 15, MX.r + 9, r) * 1.8 * smooth(0, 10, into);
+  const T = trk();
+  if (x >= T.x0 && x <= T.x1) return 0;
+  const cx = mxEnd(x), r = Math.hypot(x - cx, z - T.cz), into = Math.abs(x - cx);
+  return smooth(T.r - 3, T.r + 6, r) * smooth(T.r + 15, T.r + 9, r) * 1.8 * smooth(0, 10, into);
 }
 const inMX = (x, z) => mxOutside(x, z) < 26;
 const MX_RAMPS = [];
@@ -206,31 +212,33 @@ MX_RAMPS.push([-165, 60, -Math.PI / 2, 22, 7, 2.4, 'table'], [-188, 60, -Math.PI
 /* Supercross Arena layout on the same loop. Eastbound (z = 0): a tight whoops section. Westbound (z = 60): a
    rhythm lane of three rollers to double, then the big finish-line triple (kicker and a landing facing it). */
 const SX_RAMPS = [];
-// Whoops: fourteen smooth waves end to end down the start straight (skim them; see the physics).
-for (let k = 0; k < 14; k++) SX_RAMPS.push([-224 + k * 5, 0, Math.PI / 2, 5, 7, 0.7, 'whoop']);
-// Back straight: taller rhythm rollers, then a bigger finish-line triple (about 16 m lip to landing).
-SX_RAMPS.push([-157, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-166.5, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-176, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'],
-  [-192, 60, -Math.PI / 2, 9, 7, 3.0, 'kick'], [-219, 60, Math.PI / 2, 12, 7, 3.0, 'kick']);
-// Rollers through the east turn and a tabletop in the west turn, laid along the curve.
-for (const a of [-0.6, 0, 0.6]) SX_RAMPS.push([MX.x1 + Math.cos(a) * MX.r, MX.cz + Math.sin(a) * MX.r, Math.atan2(-Math.sin(a), Math.cos(a)), 6.5, 7, 1.4, 'arch']);
-SX_RAMPS.push([MX.x0 - MX.r, MX.cz, Math.PI, 16, 7, 2.2, 'table']);
+// Whoops: eighteen smooth waves end to end down the start straight (skim them; see the physics).
+for (let k = 0; k < 18; k++) SX_RAMPS.push([-262 + k * 5, 0, Math.PI / 2, 5, 7, 0.7, 'whoop']);
+// Rollers through the east turn, laid along the curve.
+for (const a of [-0.9, -0.3, 0.3, 0.9]) SX_RAMPS.push([SX.x1 + Math.cos(a) * SX.r, SX.cz + Math.sin(a) * SX.r, Math.atan2(-Math.sin(a), Math.cos(a)), 6.5, 7, 1.4, 'arch']);
+// Back straight: four rhythm rollers, the finish-line triple (about 16 m lip to landing), then a double.
+SX_RAMPS.push([-152, 80, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-161.5, 80, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-171, 80, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-180.5, 80, -Math.PI / 2, 7.5, 7, 1.9, 'arch'],
+  [-200, 80, -Math.PI / 2, 9, 7, 3.0, 'kick'], [-227, 80, Math.PI / 2, 12, 7, 3.0, 'kick'],
+  [-252, 80, -Math.PI / 2, 8, 7, 2.2, 'kick'], [-266, 80, Math.PI / 2, 9, 7, 2.2, 'kick']);
+// A tabletop in the middle of the west turn.
+SX_RAMPS.push([SX.x0 - SX.r, SX.cz, Math.PI, 16, 7, 2.2, 'table']);
 // True when (x, z) is on a whoop: the bike skims those rather than taking off from each crest.
 const whoopAt = (x, z) => nearRamps.some(r => r.kind === 'whoop' && rampH(r, x, z) > -Infinity);
 // Tuff blocks every 2.6 m along both edges of the track, alternating colours (a: facing, c: colour).
 const MX_BLOCKS = [];
 {
-  const L1 = MX.x1 - MX.x0, LT = Math.PI * MX.r, total = 2 * L1 + 2 * LT;
+  const L1 = SX.x1 - SX.x0, LT = Math.PI * SX.r, total = 2 * L1 + 2 * LT;
   for (let s = 0, i = 0; s < total; s += 2.6, i++) {
     let x, z, nx, nz;
-    if (s < L1) { x = MX.x0 + s; z = MX.z0; nx = 0; nz = -1; }
-    else if (s < L1 + LT) { const a = -Math.PI / 2 + (s - L1) / MX.r; x = MX.x1 + Math.cos(a) * MX.r; z = MX.cz + Math.sin(a) * MX.r; nx = Math.cos(a); nz = Math.sin(a); }
-    else if (s < 2 * L1 + LT) { x = MX.x1 - (s - L1 - LT); z = MX.z1; nx = 0; nz = 1; }
-    else { const a = Math.PI / 2 + (s - 2 * L1 - LT) / MX.r; x = MX.x0 + Math.cos(a) * MX.r; z = MX.cz + Math.sin(a) * MX.r; nx = Math.cos(a); nz = Math.sin(a); }
+    if (s < L1) { x = SX.x0 + s; z = SX.z0; nx = 0; nz = -1; }
+    else if (s < L1 + LT) { const a = -Math.PI / 2 + (s - L1) / SX.r; x = SX.x1 + Math.cos(a) * SX.r; z = SX.cz + Math.sin(a) * SX.r; nx = Math.cos(a); nz = Math.sin(a); }
+    else if (s < 2 * L1 + LT) { x = SX.x1 - (s - L1 - LT); z = SX.z1; nx = 0; nz = 1; }
+    else { const a = Math.PI / 2 + (s - 2 * L1 - LT) / SX.r; x = SX.x0 + Math.cos(a) * SX.r; z = SX.cz + Math.sin(a) * SX.r; nx = Math.cos(a); nz = Math.sin(a); }
     for (const sd of [-1, 1]) MX_BLOCKS.push({ x: x + nx * 5.3 * sd, z: z + nz * 5.3 * sd, a: Math.atan2(nx, nz), c: (i + (sd > 0 ? 1 : 0)) % 2 });
   }
 }
 // The finish-arch posts are the only furniture on the arena floor (the hoardings keep the bike in).
-const SX_ARCH_X = -228, SX_OBS = [{ x: SX_ARCH_X, z: -6.4, r: 0.4, top: 7, kind: 'post' }, { x: SX_ARCH_X, z: 6.4, r: 0.4, top: 7, kind: 'post' }];
+const SX_ARCH_X = -290, SX_OBS = [{ x: SX_ARCH_X, z: -6.4, r: 0.4, top: 7, kind: 'post' }, { x: SX_ARCH_X, z: 6.4, r: 0.4, top: 7, kind: 'post' }];
 
 /* ---------- Deterministic chunk contents ---------- */
 const dataCache = new Map();

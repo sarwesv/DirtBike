@@ -31,8 +31,9 @@ const EVENTS = [
 ];
 // Three laps of the motocross park: whoops on the south straight, tabletop and double on the north.
 function mxRoute() {
-  const lap = [[-200, 0], [-160, 0], [-120, 30], [-160, 60], [-200, 60], [-260, 30], [-226, 0]];
-  return { start: [-236, 0], cps: lap.concat(lap, lap), laps: 3 };
+  // Laps of this map's loop (the outdoor MX park, or the bigger arena track).
+  const T = trk(), lap = [[T.x0 + 30, T.z0], [T.x1 - 10, T.z0], [T.x1 + T.r, T.cz], [T.x1 - 10, T.z1], [T.x0 + 30, T.z1], [T.x0 - T.r, T.cz], [T.x0 + 4, T.z0]];
+  return { start: [T.x0 - 6, T.z0], cps: lap.concat(lap, lap), laps: 3 };
 }
 function trailRoute(dir, len) {
   let pts = traceTrail(20, 10, dir, len);
