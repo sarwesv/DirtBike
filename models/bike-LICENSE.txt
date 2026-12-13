@@ -1,0 +1,11 @@
+Model Information:
+* title:	Off-Road Motorcycle
+* source:	https://sketchfab.com/3d-models/off-road-motorcycle-8bfbc95255a444fa93c56528ca864b23
+* author:	chancelandon07 (https://sketchfab.com/chancelandon07)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Off-Road Motorcycle" (https://sketchfab.com/3d-models/off-road-motorcycle-8bfbc95255a444fa93c56528ca864b23) by chancelandon07 (https://sketchfab.com/chancelandon07) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

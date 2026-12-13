@@ -324,3 +324,4 @@ body {
 .portrait-hint { display: none; }
 @media (pointer: coarse) and (orientation: portrait) { .portrait-hint { display: block; } }
 @media (prefers-reduced-motion: reduce) { #trick.show, #bail.show { animation-duration: 2.4s; } }
+.credit a { color: inherit; }

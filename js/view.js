@@ -16,8 +16,16 @@ function syncBike(dt) {
   const sdt = Math.min(dt, 0.033);
   b.suspV = (b.suspV || 0) + (-(b.susp || 0) * 170 - (b.suspV || 0) * 15) * sdt;
   b.susp = clamp((b.susp || 0) + b.suspV * sdt, -0.06, 0.24);
+  const roll = b.lean + (b.grounded ? 0 : (b.whip || 0)) + (b.crashed ? b.roll : 0) - clamp((b.slide || 0) * 0.02, -0.25, 0.25);
   m.root.position.set(b.x, b.y - b.susp, b.z);
-  m.root.rotation.set(-b.pitch, b.yaw, b.lean + (b.grounded ? 0 : (b.whip || 0)) + (b.crashed ? b.roll : 0) - clamp((b.slide || 0) * 0.02, -0.25, 0.25));
+  if (b.crashed) {
+    // Tumble about the middle of bike + rider (not the tyre contact, which swung it through the ground),
+    // lifted so its lowest point rests on the ground: on its side at 90 degrees, on the rider upside down.
+    const c = 0.8 * bikeSpec.scale, w = 0.32 * bikeSpec.scale, sr = Math.sin(roll), cr = Math.cos(roll);
+    const side = c * sr, lift = c * Math.abs(cr) + w * Math.abs(sr) - c * cr;
+    m.root.position.x += Math.cos(b.yaw) * side; m.root.position.z -= Math.sin(b.yaw) * side; m.root.position.y += lift;
+  }
+  m.root.rotation.set(-b.pitch, b.yaw, roll);
   m.wheelie.rotation.x = -b.wheelie;
   m.steer.rotation.y = -b.steer * 0.35;
   // Rider tucks forward on the gas, sits back for wheelies and into the turn.

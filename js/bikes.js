@@ -300,8 +300,8 @@ function buildBike(spec) {
     }
     g.position.set(0, R_WHEEL, z); parent.add(g); return g;
   };
-  const rear = wheel(body, -0.72, false);
-  const front = wheel(steer, 0.12, true);
+  let rear = wheel(body, -0.72, false);
+  let front = wheel(steer, 0.12, true);
 
   /* Frame: twin spars from the steering head, a cradle under the engine and a rear subframe. */
   for (const s of [-1, 1]) {
@@ -460,59 +460,102 @@ function buildBike(spec) {
     put(body, new THREE.BoxGeometry(0.16, 0.12, 0.14), black, [0, 1.2, 0.42], [-0.3, 0, 0]);
   }
 
+  /* Detailed bike model (models/bike.glb, once loaded): swaps out everything built above, keeps the rider below. */
+  const glb = BIKE_GLB.parts;
+  if (glb) {
+    for (const c of [...body.children]) if (c !== steer) body.remove(c);
+    for (const c of [...steer.children]) steer.remove(c);
+    // Steering turns about the raked fork axis: the steer group tilts back, and its geometry was exported untilted.
+    steer.position.fromArray(BIKE_GLB.extras.front); steer.rotation.x = -BIKE_GLB.extras.rake;
+    // Repaint: red plastics take the bike's colour, the grey tyres get real black rubber.
+    const paint = new Map([['color_15277357', plastic], ['color_16448250', spec.plastic2 !== spec.plastic ? plastic2 : null], ['color_2828838', rubber]]);
+    const part = name => {
+      const g = glb[name].clone();
+      g.traverse(o => { if (o.isMesh) { o.userData.shared = true; const p = paint.get(o.material.name); if (p) o.material = p; } });
+      return g;
+    };
+    body.add(part('body'));
+    steer.add(part('steer'));
+    rear = new THREE.Group(); rear.position.fromArray(BIKE_GLB.extras.rear); rear.add(part('rear')); body.add(rear);
+    // The front wheel sits at the steer pivot; undo the rake so it spins upright (both are turns about x).
+    front = new THREE.Group(); front.rotation.x = BIKE_GLB.extras.rake; front.add(part('front')); steer.add(front);
+  }
+
   /* Rider. Boots stay on the pegs and hands on the grips: arms and legs are re-solved every frame
-     (see poseRider), so the knees flex with the suspension and the hands follow the bars. */
+     (see poseRider), so the knees flex with the suspension and the hands follow the bars. The kit is cut
+     like real motocross gear: baggy jersey and pants, tall buckled boots, a long-chinned helmet. */
   const shell = new THREE.MeshPhysicalMaterial({ color: lin('#1c1d21'), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+  const sole = S('#141416', 0.85);
+  // Lathe along +y from a radius profile [[t, r], ...], t = 0..1: limbs and boot shafts.
+  const lathe = (prof, seg = 18) => new THREE.LatheGeometry(prof.map(([t, r]) => new THREE.Vector2(Math.max(1e-4, r), t)), seg);
   for (const s of [-1, 1]) {
-    slab(body, [[-0.1, 0.46], [0.15, 0.46], [0.17, 0.52], [0.05, 0.57], [0.05, 0.86], [-0.08, 0.88], [-0.12, 0.62]], 0.13, bootMat, s * 0.215, 0.02);
-    for (let k = 0; k < 3; k++) put(body, new THREE.BoxGeometry(0.14, 0.018, 0.03), black, [s * 0.215, 0.64 + k * 0.08, 0.07 - k * 0.01]);
-    put(body, new THREE.BoxGeometry(0.13, 0.03, 0.26), rubber, [s * 0.215, 0.455, 0.02]);
-    put(body, new THREE.BoxGeometry(0.135, 0.12, 0.05), plastic2, [s * 0.215, 0.6, 0.085], [-0.2, 0, 0]);
+    const bx = s * 0.215;
+    // Shaft from the ankle to just under the knee, foot with a chunky sole, three buckles, a shin plate.
+    const shaft = put(body, lathe([[0, 0.058], [0.2, 0.066], [0.75, 0.068], [0.95, 0.077], [1, 0.074]]), bootMat, [bx, 0.5, 0.01], [-0.08, 0, 0]);
+    shaft.scale.set(0.88, 0.4, 1.12);
+    slab(body, [[-0.08, 0.46], [0.13, 0.46], [0.19, 0.485], [0.17, 0.53], [0.05, 0.585], [-0.07, 0.6]], 0.095, bootMat, bx, 0.02);
+    slab(body, [[-0.09, 0.432], [0.205, 0.432], [0.215, 0.468], [-0.09, 0.468]], 0.112, sole, bx, 0.008);
+    for (let k = 0; k < 3; k++) {
+      const y = 0.6 + k * 0.09;
+      put(body, new THREE.BoxGeometry(0.012, 0.024, 0.14), black, [bx + s * 0.062, y, 0.012 - k * 0.004]);
+      put(body, new THREE.BoxGeometry(0.018, 0.03, 0.036), alu, [bx + s * 0.068, y, 0.06]);
+    }
+    put(body, new THREE.BoxGeometry(0.105, 0.2, 0.026), plastic2, [bx, 0.73, 0.072], [-0.08, 0, 0]);
   }
   const rider = new THREE.Group(); rider.position.set(0, 1.02, -0.2); body.add(rider);
   const up = new THREE.Group(); up.position.set(0, -1.02, 0.2); rider.add(up);
-  // Torso, pelvis, chest and back protectors, neck brace.
-  capsule(up, [0, 1.06, -0.18], [0, 1.52, 0.02], 0.115, 0.135, jersey, 1.18, 0.8);
-  capsule(up, [-0.12, 1.04, -0.2], [0.12, 1.04, -0.2], 0.082, 0.082, pants);
-  const chest = put(up, new THREE.SphereGeometry(0.16, 18, 12, 0, Math.PI, Math.PI * 0.22, Math.PI * 0.5), shell, [0, 1.37, -0.04], [0.42, 0, 0]);
-  chest.scale.set(1.15, 1.25, 0.62);
-  const backP = put(up, new THREE.SphereGeometry(0.16, 18, 12, Math.PI, Math.PI, Math.PI * 0.18, Math.PI * 0.55), shell, [0, 1.35, -0.09], [0.42, 0, 0]);
-  backP.scale.set(1.12, 1.3, 0.62);
-  put(up, new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: plateTexture(spec, true), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }), [0, 1.42, -0.215], [0.42, Math.PI, 0]);
-  put(up, new THREE.TorusGeometry(0.085, 0.028, 8, 18), shell, [0, 1.62, 0.04], [Math.PI / 2 - 0.4, 0, 0]);
+  // Torso: hips, waist, chest and shoulders shaped from a cylinder, leaning forward into the bars.
+  const torsoGeo = (() => {
+    const g = new THREE.CylinderGeometry(1, 1, 1, 28, 18, true).translate(0, 0.5, 0), p = g.attributes.position;
+    const Wd = [[0, 0.165], [0.22, 0.152], [0.55, 0.186], [0.8, 0.205], [0.93, 0.185], [1, 0.075]];
+    const Dp = [[0, 0.112], [0.22, 0.1], [0.55, 0.128], [0.8, 0.116], [0.93, 0.1], [1, 0.068]];
+    const at = (tab, t) => { for (let i = 1; i < tab.length; i++) if (t <= tab[i][0]) { const [t0, a] = tab[i - 1], [t1, b] = tab[i], k = (t - t0) / (t1 - t0); return a + (b - a) * k * k * (3 - 2 * k); } return tab[tab.length - 1][1]; };
+    for (let i = 0; i < p.count; i++) { const t = p.getY(i); p.setXYZ(i, p.getX(i) * at(Wd, t), t * 0.5, p.getZ(i) * at(Dp, t) + t * 0.2); }
+    g.computeVertexNormals(); return g;
+  })();
+  put(up, torsoGeo, jersey, [0, 1.02, -0.18]);
+  capsule(up, [-0.11, 1.04, -0.19], [0.11, 1.04, -0.19], 0.095, 0.095, pants);
+  put(up, new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: plateTexture(spec, true), transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }), [0, 1.4, -0.148], [0.38, Math.PI, 0]);
+  // Neck roll and brace.
+  capsule(up, [0, 1.5, -0.01], [0, 1.68, 0.06], 0.058, 0.055, strap);
+  put(up, new THREE.TorusGeometry(0.1, 0.032, 10, 24), shell, [0, 1.565, 0.0], [Math.PI / 2 - 0.35, 0, 0]);
   for (const s of [-1, 1]) {
-    const cup = put(up, new THREE.SphereGeometry(0.068, 14, 10, 0, TAU, 0, Math.PI * 0.55), plastic2, [s * 0.18, 1.535, 0.02], [0, 0, -s * 0.5]);
-    cup.scale.set(1, 0.8, 1.1);
+    const cup = put(up, new THREE.SphereGeometry(0.072, 14, 10, 0, TAU, 0, Math.PI * 0.55), plastic2, [s * 0.185, 1.5, -0.01], [0, 0, -s * 0.55]);
+    cup.scale.set(1, 0.75, 1.15);
   }
   // Limb segments live in the bike body's space; poseRider() stretches them between solved joints.
-  const seg = (r0, r1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 1, 12, 1, true).translate(0, 0.5, 0), mat); body.add(m); return m; };
-  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat); body.add(m); return m; };
+  const seg = (prof, mat) => { const m = new THREE.Mesh(lathe(prof), mat); body.add(m); return m; };
+  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); body.add(m); return m; };
   const limbs = { arms: [], legs: [] };
   for (const s of [-1, 1]) {
     limbs.legs.push({
       s, hip: [s * 0.11, 1.04, -0.2], ankle: [s * 0.215, 0.8, 0.0], l1: 0.38, l2: 0.33,
-      thigh: seg(0.075, 0.058, pants), shin: seg(0.056, 0.047, pants), knee: joint(0.058, pants),
-      brace: (() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.19, 0.05), shell); body.add(m); return m; })(),
-      cap: (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 8, 0, TAU, 0, Math.PI * 0.6), plastic2); body.add(m); return m; })()
+      thigh: seg([[0, 0.088], [0.25, 0.094], [0.7, 0.082], [1, 0.07]], pants), shin: seg([[0, 0.068], [0.4, 0.066], [1, 0.058]], pants), knee: joint(0.07, pants),
+      brace: (() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.05), shell); body.add(m); return m; })(),
+      cap: (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10, 0, TAU, 0, Math.PI * 0.6), plastic2); m.scale.set(1, 0.42, 1.2); body.add(m); return m; })()
     });
     limbs.arms.push({
-      s, shoulder: [s * 0.18, 1.52, 0.02], grip: [s * 0.34, 1.195, -0.185], l1: 0.31, l2: 0.29,
-      upper: seg(0.048, 0.042, jersey), fore: seg(0.042, 0.035, jersey), elbow: joint(0.045, jersey),
+      s, shoulder: [s * 0.18, 1.5, -0.01], grip: glb ? [s * BIKE_GLB.extras.grip[0], BIKE_GLB.extras.grip[1], BIKE_GLB.extras.grip[2]] : [s * 0.34, 1.195, -0.185], l1: 0.31, l2: 0.29,
+      upper: seg([[0, 0.06], [0.15, 0.064], [0.7, 0.056], [1, 0.05]], jersey), fore: seg([[0, 0.05], [0.3, 0.052], [0.72, 0.043], [0.86, 0.04], [0.9, 0.048], [1, 0.046]], jersey), elbow: joint(0.051, jersey),
       pad: (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8, 0, TAU, 0, Math.PI * 0.55), shell); body.add(m); return m; })(),
-      hand: (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), glove); m.scale.set(1.35, 0.95, 1); body.add(m); return m; })(),
-      knuckle: (() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.044), plastic2); body.add(m); return m; })()
+      hand: (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), glove); m.scale.set(1.35, 1, 1.15); body.add(m); return m; })(),
+      knuckle: (() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.024, 0.05), plastic2); body.add(m); return m; })()
     });
   }
-  // Helmet: shell with a curved chin bar and mouth vent, peak, framed goggles with a mirrored lens.
+  // Helmet: long shell, a chin bar that juts forward and down with a mouth vent, a big peak, framed goggles.
   const head = new THREE.Group(); head.position.set(0, 1.8, 0.12); head.rotation.x = 0.18; up.add(head);
-  put(head, new THREE.SphereGeometry(0.168, 28, 20), helmetMat).scale.set(0.95, 0.98, 1.12);
+  put(head, new THREE.SphereGeometry(0.155, 32, 24), helmetMat).scale.set(0.94, 0.97, 1.12);
   const helmetPlain = G(look.helmet, 0.2);
-  tube(head, [[-0.13, -0.08, 0.06], [-0.1, -0.125, 0.14], [0, -0.15, 0.205], [0.1, -0.125, 0.14], [0.13, -0.08, 0.06]], 0.042, helmetPlain, 24);
-  put(head, new THREE.BoxGeometry(0.07, 0.04, 0.03), black, [0, -0.135, 0.225], [0.3, 0, 0]);
-  slab(head, [[0.02, 0.125], [0.22, 0.12], [0.3, 0.075], [0.1, 0.088]], 0.27, plastic2, 0, 0.008);
-  put(head, new THREE.TorusGeometry(0.17, 0.02, 6, 28, Math.PI * 1.2), strap, [0, 0.03, 0], [Math.PI / 2, 0, Math.PI * 0.4]);
-  tube(head, [[-0.135, 0.03, 0.1], [-0.085, 0.032, 0.172], [0, 0.034, 0.192], [0.085, 0.032, 0.172], [0.135, 0.03, 0.1]], 0.034, black, 24);
-  tube(head, [[-0.1, 0.031, 0.16], [-0.05, 0.033, 0.196], [0, 0.034, 0.207], [0.05, 0.033, 0.196], [0.1, 0.031, 0.16]], 0.024, lens, 20);
+  // Chin bar: an elongated ellipsoid blended into the shell, nose tapered by a second, smaller one.
+  put(head, new THREE.SphereGeometry(0.1, 24, 16), helmetPlain, [0, -0.085, 0.08], [0.55, 0, 0]).scale.set(1.22, 0.78, 1.45);
+  put(head, new THREE.SphereGeometry(0.06, 18, 12), helmetPlain, [0, -0.125, 0.175], [0.7, 0, 0]).scale.set(1.1, 0.8, 1.3);
+  put(head, new THREE.BoxGeometry(0.05, 0.022, 0.02), grille, [0, -0.135, 0.226], [0.75, 0, 0]);
+  slab(head, [[0.0, 0.1], [0.2, 0.118], [0.335, 0.082], [0.31, 0.05], [0.12, 0.066]], 0.25, plastic2, 0, 0.01);
+  put(head, new THREE.TorusGeometry(0.163, 0.018, 6, 28, Math.PI * 1.2), strap, [0, 0.03, 0], [Math.PI / 2, 0, Math.PI * 0.4]);
+  tube(head, [[-0.135, 0.028, 0.095], [-0.09, 0.032, 0.172], [0, 0.035, 0.196], [0.09, 0.032, 0.172], [0.135, 0.028, 0.095]], 0.037, black, 24);
+  tube(head, [[-0.1, 0.03, 0.16], [-0.05, 0.033, 0.198], [0, 0.034, 0.21], [0.05, 0.033, 0.198], [0.1, 0.03, 0.16]], 0.026, lens, 20);
+  // Next to the life-size bike model the rider was oversized: shrink about the hips (the rider pivot).
+  if (glb) rider.scale.setScalar(0.92);
 
   root.scale.setScalar(spec.scale);
   root.rotation.order = 'YXZ';
@@ -593,12 +636,25 @@ function poseRider(m) {
   }
 }
 let model = null;
+// The detailed bike loads in the background; until then (or if it fails) the built-in bike is used.
+// Model: "Off-Road Motorcycle" by chancelandon07 on Sketchfab, CC BY 4.0, split into parts by tools/split-bike.mjs.
+const BIKE_GLB = { parts: null, extras: null };
+if (THREE.GLTFLoader) new THREE.GLTFLoader().load('models/bike.glb', g => {
+  const parts = {};
+  for (const name of ['body', 'steer', 'rear', 'front']) {
+    const o = g.scene.getObjectByName(name);
+    o.traverse(m => { if (m.isMesh) { m.geometry.computeVertexNormals(); m.material.roughness = 0.45; } });
+    o.position.set(0, 0, 0); parts[name] = o;
+  }
+  BIKE_GLB.parts = parts; BIKE_GLB.extras = g.parser.json.asset.extras;
+  if (model) setBike(bikeSpec.id);
+}, undefined, e => console.warn('bike model failed to load', e && (e.message || e)));
 function setBike(id) {
   bikeSpec = BIKES.find(b => b.id === id) || BIKES[0];
   if (model) {
     scene.remove(model.root);
     const shared = new Set(Object.values(bikeTextures()));
-    model.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map && !shared.has(o.material.map)) o.material.map.dispose(); } });
+    model.root.traverse(o => { if (o.isMesh && !o.userData.shared) { o.geometry.dispose(); if (o.material.map && !shared.has(o.material.map)) o.material.map.dispose(); } });
   }
   model = buildBike(paintedSpec(bikeSpec));
   if ($('paints')) renderPaints();

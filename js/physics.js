@@ -88,6 +88,11 @@ function land(g) {
   bike.suspV = (bike.suspV || 0) + clamp(impact, 0, 22) * 0.09;
   if (bike.air > 0.35) { thump(impact / 14); burst(Math.min(26, 6 + impact * 1.5), 0.7 + impact / 20); shake = Math.max(shake, clamp(impact / 16, 0, 0.8)); scoreLanding(); }
 }
+const STEP_MAX = 0.8;
+function hitSide(sp) {
+  bike.speed *= -0.25; bike.slide = (bike.slide || 0) * -0.25; bike.vx *= -0.25; bike.vz *= -0.25;
+  if (sp > 3) { thump(Math.min(0.9, sp / 25)); shake = Math.max(shake, Math.min(0.6, sp / 30)); }
+}
 function collide() {
   const pcx = Math.floor(bike.x / CS), pcz = Math.floor(bike.z / CS);
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -138,7 +143,7 @@ function step(dt) {
     b.crashT += dt; b.speed *= Math.exp(-2.2 * dt);
     b.x += Math.sin(b.yaw) * b.speed * dt; b.z += Math.cos(b.yaw) * b.speed * dt;
     b.roll += b.crashSpin * dt; b.crashSpin *= Math.exp(-1.5 * dt);
-    b.y = groundH(b.x, b.z) + 0.25 * Math.abs(Math.sin(b.roll));
+    b.y = groundH(b.x, b.z); // syncBike keeps the tumbling bike resting on the ground
     b.pitch = lerp(b.pitch, 0, damp(3, dt));
     if (b.crashT > 2.2) resetBike(true);
     return;
@@ -189,14 +194,18 @@ function step(dt) {
     const rxv = -Math.cos(b.yaw), rzv = Math.sin(b.yaw);
     const nx = b.x + (Math.sin(b.yaw) * b.speed + rxv * b.slide) * dt, nz = b.z + (Math.cos(b.yaw) * b.speed + rzv * b.slide) * dt;
     if (Math.abs(b.slide) > 2.5) b.drifting = true; else b.drifting = false;
-    const gN = groundH(nx, nz), yBall = b.y + b.vy * dt - 0.5 * G * dt * dt;
-    b.x = nx; b.z = nz;
-    odo += sp * dt; distanceCoins(sp * dt);
+    let gN = groundH(nx, nz);
+    const yBall = b.y + b.vy * dt - 0.5 * G * dt * dt;
+    // Ramps have vertical sides and bridges a lip at each end. Rising steeper than a 0.8 slope (the
+    // steepest kicker is ~0.55) means the wheel hit a step: low ones get climbed, taller ones bounce you off.
+    const maxRise = 0.02 + sp * dt * 0.8, steppedUp = gN - b.y > maxRise;
+    if (steppedUp && gN - b.y > STEP_MAX) { gN = groundH(b.x, b.z); hitSide(sp); }
+    else { b.x = nx; b.z = nz; odo += sp * dt; distanceCoins(sp * dt); }
     if (gN < yBall - 0.04 && sp > 5) {
       b.vx = Math.sin(b.yaw) * b.speed + rxv * b.slide; b.vz = Math.cos(b.yaw) * b.speed + rzv * b.slide; b.y = yBall; b.vy -= G * dt;
       startAir();
     } else {
-      const vy1 = clamp((gN - b.y) / dt, -30, 30);
+      const vy1 = steppedUp ? 0 : clamp((gN - b.y) / dt, -30, 30);
       b.suspV = (b.suspV || 0) + clamp(vy1 - b.vy, -6, 6) * 0.02; // bumps work the suspension
       b.vy = vy1; b.y = gN;
     }
@@ -207,7 +216,10 @@ function step(dt) {
     for (const k in armed) if (!inp[k]) armed[k] = true;
     const on = k => inp[k] && armed[k];
     b.vy -= G * dt;
+    const ox = b.x, oz = b.z;
     b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
+    // Flying into a ramp's side (well below its top) bounces off it instead of counting as a landing.
+    if (groundH(b.x, b.z) - b.y > STEP_MAX && groundH(ox, oz) < b.y) { b.x = ox; b.z = oz; hitSide(Math.hypot(b.vx, b.vz)); }
     odo += Math.hypot(b.vx, b.vz) * dt;
     const pIn = (on('down') || (on('lean') && !inp.left && !inp.right) ? 1 : 0) - (on('up') ? 1 : 0);
     b.pitchVel = clamp((b.pitchVel + pIn * 10 * bikeSpec.air * dt) * Math.exp(-1.4 * dt), -7.5 * bikeSpec.air, 7.5 * bikeSpec.air);
