@@ -279,19 +279,32 @@ terrainMat.onBeforeCompile = sh => {
       // Grass: yellow-green tips and darker clumps; dirt: warmer in hollows; rock: cool grey cracks.
       'diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.78, 0.9, 0.62), vec3(1.16, 1.12, 0.86), tA.r), lw.x * 0.8);',
       'diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.82, 0.78, 0.76), vec3(1.08, 1.04, 1.0), tA.b), lw.z * 0.7);',
-      // Trail surface: packed dirt with tyre ruts.
-      ''
+      // Trail surface: packed dirt with tyre ruts (coloured below, given relief in the normal step).
+      'float rutH = 0.0, rutB = 0.0;'
     ].join('\n'))
     .replace('#include <color_fragment>', [
       '#include <color_fragment>',
       'if (tm > 0.0) {',
-      '  vec3 dirt = vec3(0.2, 0.125, 0.07) * (0.78 + tA.g * 0.3 + tC.r * 0.18) * (0.85 + tB.g * 0.3);',
-      '  float rut = exp(-pow((td - 0.85) / 0.26, 2.0));',
-      '  dirt *= (1.0 - rut * 0.4) * (1.0 + exp(-pow(td / 0.3, 2.0)) * 0.18);',
+      // Two main wheel ruts with braided side lines and raised lips of pushed-up dirt, meandering with
+      // the large-scale noise so they never run ruler-straight; they fade out toward the trail edges.
+      '  float rd = td + 0.16 * sin(vUv.x * 1.3 + vUv.y * 0.9) + 0.1 * sin(vUv.x * 0.45 - vUv.y * 1.7 + 1.3) + (tB.r - 0.5) * 0.08;',
+      '  float g1 = exp(-pow((rd - 0.8) / 0.2, 2.0));',
+      '  float g2 = exp(-pow((rd - 0.42) / 0.1, 2.0)) * 0.45 + exp(-pow((rd - 1.32) / 0.13, 2.0)) * 0.5;',
+      '  float lip = exp(-pow((rd - 1.08) / 0.12, 2.0)) * 0.5 + exp(-pow((rd - 0.55) / 0.1, 2.0)) * 0.25;',
+      '  float fade = 1.0 - smoothstep(1.7, 2.6, td);',
+      '  rutH = (lip * 0.35 - g1 - g2) * fade; rutB = clamp((g1 + g2 * 0.8) * fade, 0.0, 1.0);',
+      // Dry, loose dirt up top; dark, damp, packed dirt in the rut bottoms.
+      '  vec3 dirt = mix(vec3(0.2, 0.135, 0.08), vec3(0.11, 0.072, 0.043), clamp(rutB * 0.9 + uWet * 0.5, 0.0, 1.0));',
+      '  dirt *= (0.8 + tA.g * 0.28 + tC.r * 0.14) * (0.86 + tB.g * 0.28);',
+      // Stones and clods on the crown and lips.
+      '  float stones = smoothstep(0.8, 0.93, tC.g) * (1.0 - rutB) * step(0.45, tB.g);',
+      '  dirt = mix(dirt, vec3(0.25, 0.21, 0.17) * (0.8 + tA.b * 0.4), stones * 0.35);',
+      '  dirt *= 1.0 + lip * fade * 0.25;',
       '  diffuseColor.rgb = mix(diffuseColor.rgb, dirt, tm);',
       '}',
       // Rain: everything darkens; puddles collect in flat, low spots of soil and trail.
       'float pud = uWet * smoothstep(0.6, 0.78, tB.g * 0.6 + tA.g * 0.4 + tm * 0.15) * smoothstep(0.975, 0.997, vUp) * (1.0 - lw.z);',
+      'pud = max(pud, uWet * smoothstep(0.4, 0.9, rutB) * tm);',
       'diffuseColor.rgb *= (1.0 - uWet * 0.3) * (1.0 - pud * 0.6);'
     ].join('\n'))
     .replace('#include <normal_fragment_maps>', [
@@ -303,10 +316,14 @@ terrainMat.onBeforeCompile = sh => {
       '  float amp = dot(lw, vec4(0.018, 0.03, 0.07, 0.025)) * (1.0 - smoothstep(40.0, 160.0, length(vViewPosition)));',
       '  vec2 dHdxy = vec2(dot(gUV, dFdx(uvA)), dot(gUV, dFdy(uvA))) * amp / 6.25;',
       '  normal = perturbGround(-vViewPosition, normal, dHdxy);',
+      // Rut relief: real depth (up to 9 cm), from screen-space derivatives of the rut height; faded with
+      // distance so the grooves do not shimmer far away. Computed outside any branch so derivatives stay valid.
+      '  float hR = rutH * 0.09 * tm * (1.0 - smoothstep(30.0, 90.0, length(vViewPosition)));',
+      '  normal = perturbGround(-vViewPosition, normal, vec2(dFdx(hR), dFdy(hR)));',
       '  normal = normalize(mix(normal, normalize(vNormal), pud));',
       '}'
     ].join('\n'))
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - lw.z * 0.15 * tA.b - wN * 0.25, 0.4, 1.0) * (1.0 - uWet * 0.4);\nroughnessFactor = mix(roughnessFactor, 0.03, pud);');
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - lw.z * 0.15 * tA.b - wN * 0.25, 0.4, 1.0) * (1.0 - uWet * 0.4);\nroughnessFactor = mix(roughnessFactor, 0.03, pud) - rutB * tm * 0.12;');
 };
 // Rocks reuse the rock layer of the same texture for colour and relief.
 const DETAIL_GLSL = 'vec4 tA = texture2D(map, vUv); diffuseColor.rgb *= 0.55 + tA.b * 0.75 + tA.g * 0.15;';
