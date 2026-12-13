@@ -73,6 +73,7 @@ function frame(now) {
   grassU.uTime.value = time; grassU.uCenter.value.copy(camera.position);
   grassU.uBike.value.set(bike.x, bike.y, bike.z);
   updClouds();
+  stadiumTick(dt);
   sky.position.copy(camera.position);
   beamMat.opacity = 0.12 + Math.sin(time * 2.4) * 0.05;
   for (const ch of chunks.values()) for (const c of ch.cacheObjs.values()) { c.rotation.y = time * 1.5; c.position.y += Math.sin(time * 2.5) * 0.004; }

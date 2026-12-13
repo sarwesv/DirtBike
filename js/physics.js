@@ -205,7 +205,9 @@ function step(dt) {
     const maxRise = 0.02 + sp * dt * 0.8, steppedUp = gN - b.y > maxRise;
     if (steppedUp && gN - b.y > STEP_MAX) { gN = groundH(b.x, b.z); hitSide(sp); }
     else { b.x = nx; b.z = nz; odo += sp * dt; distanceCoins(sp * dt); }
-    if (gN < yBall - 0.04 && sp > 5) {
+    // Take off only when the ground drops clearly away. Small dips (ruts, bumps) are soaked up by the
+    // suspension, and whoops are skimmed: the wheels stay down across the crests.
+    if (gN < yBall - (whoopAt(nx, nz) ? 0.45 : 0.1) && sp > 5) {
       b.vx = Math.sin(b.yaw) * b.speed + rxv * b.slide; b.vz = Math.cos(b.yaw) * b.speed + rzv * b.slide; b.y = yBall; b.vy -= G * dt;
       startAir();
     } else {

@@ -423,7 +423,7 @@ const crateMat = new THREE.MeshStandardMaterial({ color: lin('#ffcf33'), emissiv
 function buildRampMesh(r) {
   const pos = [], col = [], S = 12, BOT = -3, hw = r.W / 2;
   if (r.kind === 'deck') return buildDeckMesh(r);
-  const dirt = r.kind === 'arch' || r.kind === 'table';
+  const dirt = r.kind === 'arch' || r.kind === 'table' || r.kind === 'whoop';
   const wood = dirt ? [L3('#7a5636'), L3('#6f4c2f')] : [L3('#b07a43'), L3('#9a6738')], side = dirt ? L3('#5e4129') : L3('#6f4a2b'), rail = L3('#3b3b3e');
   const quad = (a, b, c, d, cc) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) col.push(...cc); };
   const prof = t => r.H * rampProfile(r.kind, t);

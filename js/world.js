@@ -108,7 +108,8 @@ const trailAt = (x, z) => trailDistS(x, z);
 let lastTrailD = 99;
 function rawHeight(x, z) {
   if (W.arena) {
-    lastTrailD = Math.max(0, mxDist(x, z) - 2.2);
+    // The whole floor shades as groomed track dirt (distance capped), with ruts only on the racing line.
+    lastTrailD = Math.min(1.5, Math.max(0, mxDist(x, z) - 2.2));
     return ARENA_Y + mxBank(x, z) + noise(x * 0.07 + 0.5, z * 0.07 + 0.5) * 0.08;
   }
   const hills = fbm(x * 0.0032 + 11.3, z * 0.0032 - 7.7, 4) * 24 * W.hills;
@@ -163,6 +164,7 @@ function makeRamp(x, z, a, L, W, H, kind = 'kick') {
 // Ramp shapes along their length t in 0..1: kicker, rounded whoop, tabletop, flat deck.
 function rampProfile(kind, t) {
   if (kind === 'arch') return Math.sin(t * Math.PI);
+  if (kind === 'whoop') return 0.5 - 0.5 * Math.cos(t * TAU); // smooth wave, no sharp crest
   if (kind === 'table') return t < 0.3 ? smooth(0, 0.3, t) : t > 0.75 ? 1 - smooth(0.75, 1, t) : 1;
   return 1 - Math.cos(t * Math.PI / 2);
 }
@@ -204,9 +206,16 @@ MX_RAMPS.push([-165, 60, -Math.PI / 2, 22, 7, 2.4, 'table'], [-188, 60, -Math.PI
 /* Supercross Arena layout on the same loop. Eastbound (z = 0): a tight whoops section. Westbound (z = 60): a
    rhythm lane of three rollers to double, then the big finish-line triple (kicker and a landing facing it). */
 const SX_RAMPS = [];
-for (let k = 0; k < 11; k++) SX_RAMPS.push([-222 + k * 5.2, 0, Math.PI / 2, 5, 7, 0.95, 'arch']);
-SX_RAMPS.push([-158, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-167, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'], [-176, 60, -Math.PI / 2, 7, 7, 1.5, 'arch'],
-  [-191, 60, -Math.PI / 2, 9, 7, 2.6, 'kick'], [-214, 60, Math.PI / 2, 11, 7, 2.6, 'kick']);
+// Whoops: fourteen smooth waves end to end down the start straight (skim them; see the physics).
+for (let k = 0; k < 14; k++) SX_RAMPS.push([-224 + k * 5, 0, Math.PI / 2, 5, 7, 0.7, 'whoop']);
+// Back straight: taller rhythm rollers, then a bigger finish-line triple (about 16 m lip to landing).
+SX_RAMPS.push([-157, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-166.5, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'], [-176, 60, -Math.PI / 2, 7.5, 7, 1.9, 'arch'],
+  [-192, 60, -Math.PI / 2, 9, 7, 3.0, 'kick'], [-219, 60, Math.PI / 2, 12, 7, 3.0, 'kick']);
+// Rollers through the east turn and a tabletop in the west turn, laid along the curve.
+for (const a of [-0.6, 0, 0.6]) SX_RAMPS.push([MX.x1 + Math.cos(a) * MX.r, MX.cz + Math.sin(a) * MX.r, Math.atan2(-Math.sin(a), Math.cos(a)), 6.5, 7, 1.4, 'arch']);
+SX_RAMPS.push([MX.x0 - MX.r, MX.cz, Math.PI, 16, 7, 2.2, 'table']);
+// True when (x, z) is on a whoop: the bike skims those rather than taking off from each crest.
+const whoopAt = (x, z) => nearRamps.some(r => r.kind === 'whoop' && rampH(r, x, z) > -Infinity);
 // Tuff blocks every 2.6 m along both edges of the track, alternating colours (a: facing, c: colour).
 const MX_BLOCKS = [];
 {
